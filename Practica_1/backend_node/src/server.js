@@ -14,7 +14,7 @@ const startServer = () => {
             
         });
     } catch (error) {
-        console.error('❌ Error al iniciar el servidor:', error);
+        console.error(' Error al iniciar el servidor:', error);
         process.exit(1);
     }
     //link http://localhost:3000
