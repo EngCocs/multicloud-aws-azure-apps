@@ -3,12 +3,31 @@ const authService = require('../services/auth_service');
 
 exports.register = async (req, res) => {
     try {
-        const { nombreCompleto, email, password, confirmPassword } = req.body;
+        // Aceptar campos de Python (correo, nombre) o Node (email, nombreCompleto)
+        const nombreCompleto = req.body.nombre || req.body.nombreCompleto;
+        const email = req.body.correo || req.body.email;
+        const { password, confirmPassword } = req.body;
+        
+        // Validar que se proporcione confirmPassword
+        if (!confirmPassword) {
+            return res.status(400).json({
+                success: false,
+                error: 'Debe confirmar la contraseña'
+            });
+        }
+
+        // Validar que las contraseñas coincidan
+        if (password !== confirmPassword) {
+            return res.status(400).json({
+                success: false,
+                error: 'Las contraseñas no coinciden'
+            });
+        }
         
         // Obtener ruta de la foto si se subio
-        const fotografia = req.file ? `/uploads/${req.file.filename}` : null;
+        const fotografia = req.body.foto_url || (req.file ? `/uploads/${req.file.filename}` : null);
 
-        const result = authService.createUser({
+        const result = await authService.createUser({
             nombreCompleto,
             email,
             password,
@@ -16,9 +35,10 @@ exports.register = async (req, res) => {
             fotografia
         });
 
+        // Respuesta compatible con Python
         res.status(201).json({
+            mensaje: 'Usuario registrado correctamente',
             success: true,
-            message: 'Usuario registrado exitosamente',
             user: result
         });
     } catch (error) {
@@ -32,7 +52,9 @@ exports.register = async (req, res) => {
 //login controller
 exports.login = async (req, res) => {
     try {
-        const { email, password } = req.body;
+        // Aceptar campos de Python (correo) o Node (email)
+        const email = req.body.correo || req.body.email;
+        const { password } = req.body;
 
         if (!email || !password) {
             return res.status(400).json({
@@ -41,18 +63,19 @@ exports.login = async (req, res) => {
             });
         }
 
-        const user = authService.findUserByCredentials(email, password);
+        const user = await authService.findUserByCredentials(email, password);
 
         if (!user) {
             return res.status(401).json({
-                success: false,
                 error: 'Credenciales inválidas'
             });
         }
 
+        // Respuesta compatible con Python
         res.status(200).json({
+            id_usuario: user.id,
+            nombre: user.nombreCompleto,
             success: true,
-            message: 'Login exitoso',
             user
         });
     } catch (error) {
@@ -66,7 +89,7 @@ exports.login = async (req, res) => {
 // Obtener todos los usuarios (sin contraseñas)
 exports.getAllUsers = async (req, res) => {
     try {
-        const users = authService.getAllUsers();
+        const users = await authService.getAllUsers();
         res.status(200).json({
             success: true,
             users
@@ -86,7 +109,7 @@ exports.getUserById = async (req, res) => {
     try {
         const { userId } = req.params;
 
-        const user = authService.getUserById(userId);
+        const user = await authService.getUserById(userId);
 
         if (!user) {
             return res.status(404).json({
@@ -119,7 +142,7 @@ exports.updateProfile = async (req, res) => {
         // Obtener ruta de la nueva foto si se subio
         const fotografia = req.file ? `/uploads/${req.file.filename}` : undefined;
 
-        const result = authService.updateProfile(userId, {
+        const result = await authService.updateProfile(userId, {
             nombreCompleto,
             fotografia,
             currentPassword

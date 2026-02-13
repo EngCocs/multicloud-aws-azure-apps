@@ -33,9 +33,9 @@ const upload = multer({
     }
 });
 
-// Rutas
+// Rutas (mismas que backend Python)
 router.post('/login', authController.login);
-router.post('/register', upload.single('fotografia'), authController.register);
+router.post('/registro', upload.single('fotografia'), authController.register);
 router.get('/users', authController.getAllUsers);
 router.get('/user/:userId', authController.getUserById);
 router.put('/profile/:userId', upload.single('fotografia'), authController.updateProfile);
