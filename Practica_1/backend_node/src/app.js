@@ -1,0 +1,28 @@
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const authRoutes = require('./routers/auth_routes');
+const moviesRoutes = require('./routers/movies_routes');
+const playlistRoutes = require('./routers/playlist_routes');
+
+const app = express();
+
+// Middlewares
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// (fotos de perfil)
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+
+// Rutas (mismas que backend Python)
+app.use('/auth', authRoutes);
+app.use('/peliculas', moviesRoutes);
+app.use('/lista', playlistRoutes);
+
+// Ruta de prueba
+app.get('/api/health', (req, res) => {
+    res.json({ status: 'ok', message: 'Backend funcionando correctamente' });
+});
+
+module.exports = app;
