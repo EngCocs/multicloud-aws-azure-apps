@@ -1,12 +1,10 @@
 const crypto = require('crypto');
-
-// Mock de base de datos - Array de usuarios
-let users = [];
+const db = require('../config/db');
 
 /**
- Encripta una contraseña usando MD5
- @param {string} password 
- @returns {string} - Hash MD5 de la contraseña
+  Encripta una contraseña usando MD5
+  @param {string} password 
+  @returns {string}  Hash MD5 
  */
 const encryptPassword = (password) => {
     return crypto.createHash('md5').update(password).digest('hex');
@@ -15,23 +13,27 @@ const encryptPassword = (password) => {
 /**
   Verifica si un email ya esta registrado
   @param {string} email Email a verificar
-  @returns {boolean} 
+  @returns {Promise<boolean>} 
  */
-const emailExists = (email) => {
-    return users.some(user => user.email.toLowerCase() === email.toLowerCase());
+const emailExists = async (email) => {
+    const result = await db.query(
+        'SELECT id_usuario FROM usuarios WHERE LOWER(correo) = LOWER($1)',
+        [email]
+    );
+    return result.rows.length > 0;
 };
 
 /**
-  Crea un nuevo usuario mockse guarda en el array 
+  Crea un nuevo usuario en la base de datos
   @param {Object} userData 
-  @param {string} userData.nombreCompleto -
+  @param {string} userData.nombreCompleto
   @param {string} userData.email 
   @param {string} userData.password 
   @param {string} userData.confirmPassword 
-  @param {string} userData.fotografia - Ruta de la foto de perfil (opcional)
-  @returns {Object}  
+  @param {string} userData.fotografia  URL de la foto de perfil (opcional)
+  @returns {Promise<Object>}  
  */
-const createUser = (userData) => {
+const createUser = async (userData) => {
     const { nombreCompleto, email, password, confirmPassword, fotografia } = userData;
 
     // Validaciones
@@ -45,108 +47,136 @@ const createUser = (userData) => {
         throw new Error('El formato del correo electronico no es válido');
     }
 
-   
-    if (emailExists(email)) {
+    // Verificar si el email ya existe
+    if (await emailExists(email)) {
         throw new Error('El correo electronico ya esta registrado');
     }
 
-   
     if (password !== confirmPassword) {
         throw new Error('Las contraseñas no coinciden');
     }
 
-   
     if (password.length < 6) {
         throw new Error('La contraseña debe tener al menos 6 caracteres');
     }
 
-    // Crear nuevo usuario
-    const newUser = {
-        id: users.length + 1,
-        nombreCompleto: nombreCompleto.trim(),
-        email: email.toLowerCase().trim(),
-        password: encryptPassword(password),
-        fotografia: fotografia || null,
-        fechaCreacion: new Date().toISOString()
+    // Insertar usuario en la base de datos
+    const hashedPassword = encryptPassword(password);
+    const result = await db.query(
+        `INSERT INTO usuarios (correo, nombre_completo, password_md5, foto_perfil_url)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id_usuario, correo, nombre_completo, foto_perfil_url, fecha_registro`,
+        [email.toLowerCase().trim(), nombreCompleto.trim(), hashedPassword, fotografia || null]
+    );
+
+    const user = result.rows[0];
+    return {
+        id: user.id_usuario,
+        email: user.correo,
+        nombreCompleto: user.nombre_completo,
+        fotografia: user.foto_perfil_url,
+        fechaCreacion: user.fecha_registro
     };
-
-    // Guardar en el mock
-    users.push(newUser);
-
-    // Retornar usuario sin contraseña
-    const { password: _, ...userWithoutPassword } = newUser;
-    return userWithoutPassword;
 };
 
 /**
   Busca un usuario por email y verifica la contraseña
   @param {string} email Correo 
-  @param {string} password  Contraseña
-  @returns {Object|null} Usuario o null
+  @param {string} password Contraseña
+  @returns {Promise<Object|null>} Usuario o null
  */
-const findUserByCredentials = (email, password) => {
+const findUserByCredentials = async (email, password) => {
     const hashedPassword = encryptPassword(password);
-    const user = users.find(
-        u => u.email.toLowerCase() === email.toLowerCase() && u.password === hashedPassword
+    const result = await db.query(
+        `SELECT id_usuario, correo, nombre_completo, foto_perfil_url, fecha_registro
+         FROM usuarios 
+         WHERE LOWER(correo) = LOWER($1) AND password_md5 = $2`,
+        [email, hashedPassword]
     );
 
-    if (!user) {
+    if (result.rows.length === 0) {
         return null;
     }
 
-    // Retornar usuario sin contraseña
-    const { password: _, ...userWithoutPassword } = user;
-    return userWithoutPassword;
+    const user = result.rows[0];
+    return {
+        id: user.id_usuario,
+        email: user.correo,
+        nombreCompleto: user.nombre_completo,
+        fotografia: user.foto_perfil_url,
+        fechaCreacion: user.fecha_registro
+    };
 };
 
 /**
-  Obtiene todos los usuarios esto para debugging
-  @returns {Array} Lista de usuarios sin contraseñas
+  Obtiene todos los usuarios (para debugging)
+  @returns {Promise<Array>} Lista de usuarios sin contraseñas
  */
-const getAllUsers = () => {
-    return users.map(({ password, ...user }) => user);
+const getAllUsers = async () => {
+    const result = await db.query(
+        'SELECT id_usuario, correo, nombre_completo, foto_perfil_url, fecha_registro FROM usuarios'
+    );
+    return result.rows.map(user => ({
+        id: user.id_usuario,
+        email: user.correo,
+        nombreCompleto: user.nombre_completo,
+        fotografia: user.foto_perfil_url,
+        fechaCreacion: user.fecha_registro
+    }));
 };
 
 /**
   Obtiene un usuario por ID
   @param {number} userId 
-  @returns {Object|null} 
+  @returns {Promise<Object|null>} 
  */
-const getUserById = (userId) => {
-    const user = users.find(u => u.id === parseInt(userId));
-    if (!user) {
+const getUserById = async (userId) => {
+    const result = await db.query(
+        `SELECT id_usuario, correo, nombre_completo, foto_perfil_url, fecha_registro
+         FROM usuarios WHERE id_usuario = $1`,
+        [parseInt(userId)]
+    );
+
+    if (result.rows.length === 0) {
         return null;
     }
-    const { password, ...userWithoutPassword } = user;
-    return userWithoutPassword;
+
+    const user = result.rows[0];
+    return {
+        id: user.id_usuario,
+        email: user.correo,
+        nombreCompleto: user.nombre_completo,
+        fotografia: user.foto_perfil_url,
+        fechaCreacion: user.fecha_registro
+    };
 };
 
 /**
   Verifica la contraseña actual de un usuario
   @param {number} userId 
   @param {string} currentPassword 
-  @returns {boolean} 
+  @returns {Promise<boolean>} 
  */
-const verifyPassword = (userId, currentPassword) => {
-    const user = users.find(u => u.id === parseInt(userId));
-    if (!user) {
-        return false;
-    }
+const verifyPassword = async (userId, currentPassword) => {
     const hashedPassword = encryptPassword(currentPassword);
-    return user.password === hashedPassword;
+    const result = await db.query(
+        'SELECT id_usuario FROM usuarios WHERE id_usuario = $1 AND password_md5 = $2',
+        [parseInt(userId), hashedPassword]
+    );
+    return result.rows.length > 0;
 };
 
 /**
-  
-  Requiere verificación de contraseña actual
+  Actualiza el perfil del usuario
+  Requiere verificacion 
   @param {number} userId 
   @param {Object} updateData 
   @param {string} updateData.nombreCompleto 
   @param {string} updateData.fotografia 
   @param {string} updateData.currentPassword 
-  @returns {Object} 
+  @returns {Promise<Object>} 
  */
-const updateProfile = (userId, updateData) => {
+const updateProfile = async (userId, updateData) => {
     const { nombreCompleto, fotografia, currentPassword } = updateData;
 
     // Validar que se proporcione la contraseña actual
@@ -155,13 +185,13 @@ const updateProfile = (userId, updateData) => {
     }
 
     // Verificar que el usuario existe
-    const userIndex = users.findIndex(u => u.id === parseInt(userId));
-    if (userIndex === -1) {
+    const user = await getUserById(userId);
+    if (!user) {
         throw new Error('Usuario no encontrado');
     }
 
     // Verificar la contraseña actual
-    if (!verifyPassword(userId, currentPassword)) {
+    if (!(await verifyPassword(userId, currentPassword))) {
         throw new Error('La contraseña actual es incorrecta');
     }
 
@@ -170,18 +200,40 @@ const updateProfile = (userId, updateData) => {
         throw new Error('Debe proporcionar al menos un campo para actualizar (nombre o foto)');
     }
 
-    // Actualizar campos
+    // Construir query de actualizacion dinámicamente
+    const updates = [];
+    const values = [];
+    let paramIndex = 1;
+
     if (nombreCompleto) {
-        users[userIndex].nombreCompleto = nombreCompleto.trim();
+        updates.push(`nombre_completo = $${paramIndex}`);
+        values.push(nombreCompleto.trim());
+        paramIndex++;
     }
 
     if (fotografia !== undefined) {
-        users[userIndex].fotografia = fotografia;
+        updates.push(`foto_perfil_url = $${paramIndex}`);
+        values.push(fotografia);
+        paramIndex++;
     }
 
-    // Retornar usuario actualizado sin contraseña
-    const { password, ...userWithoutPassword } = users[userIndex];
-    return userWithoutPassword;
+    values.push(parseInt(userId));
+
+    const result = await db.query(
+        `UPDATE usuarios SET ${updates.join(', ')} 
+         WHERE id_usuario = $${paramIndex}
+         RETURNING id_usuario, correo, nombre_completo, foto_perfil_url, fecha_registro`,
+        values
+    );
+
+    const updatedUser = result.rows[0];
+    return {
+        id: updatedUser.id_usuario,
+        email: updatedUser.correo,
+        nombreCompleto: updatedUser.nombre_completo,
+        fotografia: updatedUser.foto_perfil_url,
+        fechaCreacion: updatedUser.fecha_registro
+    };
 };
 
 module.exports = {

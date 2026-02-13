@@ -9,7 +9,7 @@ router.get('/:userId', playlistController.getPlaylist);
 router.get('/:userId/check/:peliculaId', playlistController.checkInPlaylist);
 
 // Agregar pelicula a la lista
-router.post('/add', playlistController.addToPlaylist);
+router.post('/agregar', playlistController.addToPlaylist);
 
 // Eliminar pelicula de la lista
 router.delete('/remove', playlistController.removeFromPlaylist);

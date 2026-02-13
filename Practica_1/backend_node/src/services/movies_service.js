@@ -1,126 +1,108 @@
-// Mock de peliculas (simulando datos de S3/base de datos)
-const peliculas = [
-    { 
-        id: 1, 
-        titulo: 'Dune: Parte 2', 
-        director: 'Denis Villeneuve', 
-        año: '2024', 
-        estado: 'Disponible',
-        url: 'https://youtube.com/watch?v=123',
-        poster: 'https://via.placeholder.com/300x450/6b46c1/ffffff?text=Dune+2'
-    },
-    { 
-        id: 2, 
-        titulo: 'Oppenheimer', 
-        director: 'Christopher Nolan', 
-        año: '2023', 
-        estado: 'Disponible',
-        url: 'https://youtube.com/watch?v=456',
-        poster: 'https://via.placeholder.com/300x450/6b46c1/ffffff?text=Oppenheimer'
-    },
-    { 
-        id: 3, 
-        titulo: 'Poor Things', 
-        director: 'Yorgos Lanthimos', 
-        año: '2023', 
-        estado: 'Disponible',
-        url: 'https://youtube.com/watch?v=789',
-        poster: 'https://via.placeholder.com/300x450/6b46c1/ffffff?text=Poor+Things'
-    },
-    { 
-        id: 4, 
-        titulo: 'The Batman', 
-        director: 'Matt Reeves', 
-        año: '2022', 
-        estado: 'Disponible',
-        url: 'https://youtube.com/watch?v=101',
-        poster: 'https://via.placeholder.com/300x450/6b46c1/ffffff?text=The+Batman'
-    },
-    { 
-        id: 5, 
-        titulo: 'Avatar 3', 
-        director: 'James Cameron', 
-        año: '2025', 
-        estado: 'Proximo estreno',
-        url: 'https://youtube.com/watch?v=102',
-        poster: 'https://via.placeholder.com/300x450/6b46c1/ffffff?text=Avatar+3'
-    },
-    { 
-        id: 6, 
-        titulo: 'Deadpool 3', 
-        director: 'Shawn Levy', 
-        año: '2024', 
-        estado: 'Proximo estreno',
-        url: 'https://youtube.com/watch?v=103',
-        poster: 'https://via.placeholder.com/300x450/6b46c1/ffffff?text=Deadpool+3'
-    },
-    { 
-        id: 7, 
-        titulo: 'Gladiator 2', 
-        director: 'Ridley Scott', 
-        año: '2024', 
-        estado: 'Proximo estreno',
-        url: 'https://youtube.com/watch?v=104',
-        poster: 'https://via.placeholder.com/300x450/6b46c1/ffffff?text=Gladiator+2'
-    },
-    { 
-        id: 8, 
-        titulo: 'Furiosa', 
-        director: 'George Miller', 
-        año: '2024', 
-        estado: 'Disponible',
-        url: 'https://youtube.com/watch?v=105',
-        poster: 'https://via.placeholder.com/300x450/6b46c1/ffffff?text=Furiosa'
-    },
-    { 
-        id: 9, 
-        titulo: 'Kung Fu Panda 4', 
-        director: 'Mike Mitchell', 
-        año: '2024', 
-        estado: 'Disponible',
-        url: 'https://youtube.com/watch?v=106',
-        poster: 'https://via.placeholder.com/300x450/6b46c1/ffffff?text=Kung+Fu+Panda+4'
-    },
-];
+const db = require('../config/db');
 
 /**
   Obtiene todas las peliculas
-  @returns {Array}  Lista de todas las peliculas
+  @returns {Promise<Array>} Lista de todas las peliculas
  */
-const getAllMovies = () => {
-    return peliculas;
+const getAllMovies = async () => {
+    const result = await db.query(
+        `SELECT id_pelicula, titulo, director, anio_estreno, poster_url, url_contenido, estado, fecha_creacion
+         FROM peliculas
+         ORDER BY fecha_creacion DESC`
+    );
+    return result.rows.map(movie => ({
+        id: movie.id_pelicula,
+        titulo: movie.titulo,
+        director: movie.director,
+        año: movie.anio_estreno.toString(),
+        poster: movie.poster_url,
+        url: movie.url_contenido,
+        estado: movie.estado,
+        fechaCreacion: movie.fecha_creacion
+    }));
 };
 
 /**
   Obtiene peliculas filtradas por estado
-  @param {string} estado Disponible o Proximo estreno
-  @returns {Array}  Lista de peliculas filtradas
+  @param {string} estado - Disponible o Proximo estreno
+  @returns {Promise<Array>} Lista de peliculas filtradas
  */
-const getMoviesByStatus = (estado) => {
-    return peliculas.filter(p => p.estado === estado);
+const getMoviesByStatus = async (estado) => {
+    const result = await db.query(
+        `SELECT id_pelicula, titulo, director, anio_estreno, poster_url, url_contenido, estado, fecha_creacion
+         FROM peliculas
+         WHERE estado = $1
+         ORDER BY fecha_creacion DESC`,
+        [estado]
+    );
+    return result.rows.map(movie => ({
+        id: movie.id_pelicula,
+        titulo: movie.titulo,
+        director: movie.director,
+        año: movie.anio_estreno.toString(),
+        poster: movie.poster_url,
+        url: movie.url_contenido,
+        estado: movie.estado,
+        fechaCreacion: movie.fecha_creacion
+    }));
 };
 
 /**
- 
+  Obtiene una pelicula por ID
   @param {number} id  ID de la pelicula
-  @returns {Object|null} Pelicula encontrada o null
+  @returns {Promise<Object|null>} Pelicula encontrada o null
  */
-const getMovieById = (id) => {
-    return peliculas.find(p => p.id === parseInt(id)) || null;
+const getMovieById = async (id) => {
+    const result = await db.query(
+        `SELECT id_pelicula, titulo, director, anio_estreno, poster_url, url_contenido, estado, fecha_creacion
+         FROM peliculas
+         WHERE id_pelicula = $1`,
+        [parseInt(id)]
+    );
+
+    if (result.rows.length === 0) {
+        return null;
+    }
+
+    const movie = result.rows[0];
+    return {
+        id: movie.id_pelicula,
+        titulo: movie.titulo,
+        director: movie.director,
+        año: movie.anio_estreno.toString(),
+        poster: movie.poster_url,
+        url: movie.url_contenido,
+        estado: movie.estado,
+        fechaCreacion: movie.fecha_creacion
+    };
 };
 
 /**
   Busca peliculas por titulo, director o año
-  @param {string} query Termino de busqueda
-  @returns {Array} 
+  @param {string} query 
+  @returns {Promise<Array>} Lista de peliculas que coinciden
  */
-const searchMovies = (query) => {
-    const searchTerm = query.toLowerCase();
-    return peliculas.filter(p => 
-        p.titulo.toLowerCase().includes(searchTerm) ||
-        p.director.toLowerCase().includes(searchTerm) ||
-        p.año.includes(searchTerm)
+const searchMovies = async (query) => {
+    const searchTerm = `%${query}%`;
+    const result = await db.query(
+        `SELECT id_pelicula, titulo, director, anio_estreno, poster_url, url_contenido, estado, fecha_creacion
+         FROM peliculas
+         WHERE LOWER(titulo) LIKE LOWER($1) 
+            OR LOWER(director) LIKE LOWER($1)
+            OR CAST(anio_estreno AS TEXT) LIKE $1
+         ORDER BY fecha_creacion DESC`,
+        [searchTerm]
     );
+    return result.rows.map(movie => ({
+        id: movie.id_pelicula,
+        titulo: movie.titulo,
+        director: movie.director,
+        año: movie.anio_estreno.toString(),
+        poster: movie.poster_url,
+        url: movie.url_contenido,
+        estado: movie.estado,
+        fechaCreacion: movie.fecha_creacion
+    }));
 };
 
 module.exports = {

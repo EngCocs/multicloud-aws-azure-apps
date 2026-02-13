@@ -5,7 +5,7 @@ const playlistService = require('../services/playlist_service');
 
 exports.getPlaylist = async (req, res) => {
     try {
-        const { userId } = req.params;
+        const userId = req.params.userId;
 
         if (!userId) {
             return res.status(400).json({
@@ -14,13 +14,15 @@ exports.getPlaylist = async (req, res) => {
             });
         }
 
-        const playlist = playlistService.getPlaylist(userId);
+        const playlist = await playlistService.getPlaylist(userId);
 
-        res.status(200).json({
-            success: true,
-            count: playlist.length,
-            playlist
-        });
+        // Respuesta compatible con Python
+        res.status(200).json(playlist.map(p => ({
+            titulo: p.titulo,
+            poster: p.poster,
+            url: p.url,
+            fecha: p.fechaAgregada
+        })));
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -34,7 +36,9 @@ exports.getPlaylist = async (req, res) => {
 
 exports.addToPlaylist = async (req, res) => {
     try {
-        const { userId, peliculaId } = req.body;
+        // Aceptar campos de Python (id_usuario, id_pelicula) o Node (userId, peliculaId)
+        const userId = req.body.id_usuario || req.body.userId;
+        const peliculaId = req.body.id_pelicula || req.body.peliculaId;
 
         if (!userId || !peliculaId) {
             return res.status(400).json({
@@ -43,11 +47,12 @@ exports.addToPlaylist = async (req, res) => {
             });
         }
 
-        const result = playlistService.addToPlaylist(userId, peliculaId);
+        const result = await playlistService.addToPlaylist(userId, peliculaId);
 
+        // Respuesta compatible con Python
         res.status(201).json({
+            mensaje: 'Película agregada a la lista',
             success: true,
-            message: result.message,
             pelicula: result.pelicula
         });
     } catch (error) {
@@ -72,7 +77,7 @@ exports.removeFromPlaylist = async (req, res) => {
             });
         }
 
-        const result = playlistService.removeFromPlaylist(userId, peliculaId);
+        const result = await playlistService.removeFromPlaylist(userId, peliculaId);
 
         res.status(200).json({
             success: true,
@@ -100,7 +105,7 @@ exports.clearPlaylist = async (req, res) => {
             });
         }
 
-        const result = playlistService.clearPlaylist(userId);
+        const result = await playlistService.clearPlaylist(userId);
 
         res.status(200).json({
             success: true,
@@ -128,7 +133,7 @@ exports.checkInPlaylist = async (req, res) => {
             });
         }
 
-        const isInPlaylist = playlistService.isInPlaylist(userId, peliculaId);
+        const isInPlaylist = await playlistService.isInPlaylist(userId, peliculaId);
 
         res.status(200).json({
             success: true,

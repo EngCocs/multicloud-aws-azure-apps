@@ -15,10 +15,10 @@ app.use(express.urlencoded({ extended: true }));
 // (fotos de perfil)
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
-// Rutas
-app.use('/api/auth', authRoutes);
-app.use('/api/movies', moviesRoutes);
-app.use('/api/playlist', playlistRoutes);
+// Rutas (mismas que backend Python)
+app.use('/auth', authRoutes);
+app.use('/peliculas', moviesRoutes);
+app.use('/lista', playlistRoutes);
 
 // Ruta de prueba
 app.get('/api/health', (req, res) => {

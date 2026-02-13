@@ -10,18 +10,23 @@ exports.getAllMovies = async (req, res) => {
         let movies;
         
         if (search) {
-            movies = moviesService.searchMovies(search);
+            movies = await moviesService.searchMovies(search);
         } else if (estado) {
-            movies = moviesService.getMoviesByStatus(estado);
+            movies = await moviesService.getMoviesByStatus(estado);
         } else {
-            movies = moviesService.getAllMovies();
+            movies = await moviesService.getAllMovies();
         }
 
-        res.status(200).json({
-            success: true,
-            count: movies.length,
-            movies
-        });
+        // Respuesta compatible con Python (array directo)
+        res.status(200).json(movies.map(m => ({
+            id: m.id,
+            titulo: m.titulo,
+            director: m.director,
+            anio: parseInt(m.año),
+            poster: m.poster,
+            url: m.url,
+            estado: m.estado
+        })));
     } catch (error) {
         res.status(500).json({
             success: false,
@@ -36,7 +41,7 @@ exports.getAllMovies = async (req, res) => {
 exports.getMovieById = async (req, res) => {
     try {
         const { id } = req.params;
-        const movie = moviesService.getMovieById(id);
+        const movie = await moviesService.getMovieById(id);
 
         if (!movie) {
             return res.status(404).json({
@@ -62,7 +67,7 @@ exports.getMovieById = async (req, res) => {
  
 exports.getAvailableMovies = async (req, res) => {
     try {
-        const movies = moviesService.getMoviesByStatus('Disponible');
+        const movies = await moviesService.getMoviesByStatus('Disponible');
         
         res.status(200).json({
             success: true,
@@ -82,7 +87,7 @@ exports.getAvailableMovies = async (req, res) => {
  
 exports.getUpcomingMovies = async (req, res) => {
     try {
-        const movies = moviesService.getMoviesByStatus('Proximo estreno');
+        const movies = await moviesService.getMoviesByStatus('Proximo estreno');
         
         res.status(200).json({
             success: true,
