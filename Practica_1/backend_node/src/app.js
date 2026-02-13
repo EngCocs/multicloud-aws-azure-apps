@@ -18,7 +18,7 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 // Rutas
 app.use('/api/auth', authRoutes);
 app.use('/api/movies', moviesRoutes);
-//app.use('/api/playlist', playlistRoutes);
+app.use('/api/playlist', playlistRoutes);
 
 // Ruta de prueba
 app.get('/api/health', (req, res) => {
