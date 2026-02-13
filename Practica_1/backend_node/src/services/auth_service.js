@@ -107,10 +107,90 @@ const getAllUsers = () => {
     return users.map(({ password, ...user }) => user);
 };
 
+/**
+  Obtiene un usuario por ID
+  @param {number} userId 
+  @returns {Object|null} 
+ */
+const getUserById = (userId) => {
+    const user = users.find(u => u.id === parseInt(userId));
+    if (!user) {
+        return null;
+    }
+    const { password, ...userWithoutPassword } = user;
+    return userWithoutPassword;
+};
+
+/**
+  Verifica la contraseña actual de un usuario
+  @param {number} userId 
+  @param {string} currentPassword 
+  @returns {boolean} 
+ */
+const verifyPassword = (userId, currentPassword) => {
+    const user = users.find(u => u.id === parseInt(userId));
+    if (!user) {
+        return false;
+    }
+    const hashedPassword = encryptPassword(currentPassword);
+    return user.password === hashedPassword;
+};
+
+/**
+  
+  Requiere verificación de contraseña actual
+  @param {number} userId 
+  @param {Object} updateData 
+  @param {string} updateData.nombreCompleto 
+  @param {string} updateData.fotografia 
+  @param {string} updateData.currentPassword 
+  @returns {Object} 
+ */
+const updateProfile = (userId, updateData) => {
+    const { nombreCompleto, fotografia, currentPassword } = updateData;
+
+    // Validar que se proporcione la contraseña actual
+    if (!currentPassword) {
+        throw new Error('La contraseña actual es obligatoria para guardar cambios');
+    }
+
+    // Verificar que el usuario existe
+    const userIndex = users.findIndex(u => u.id === parseInt(userId));
+    if (userIndex === -1) {
+        throw new Error('Usuario no encontrado');
+    }
+
+    // Verificar la contraseña actual
+    if (!verifyPassword(userId, currentPassword)) {
+        throw new Error('La contraseña actual es incorrecta');
+    }
+
+    // Verificar que haya al menos un campo para actualizar
+    if (!nombreCompleto && fotografia === undefined) {
+        throw new Error('Debe proporcionar al menos un campo para actualizar (nombre o foto)');
+    }
+
+    // Actualizar campos
+    if (nombreCompleto) {
+        users[userIndex].nombreCompleto = nombreCompleto.trim();
+    }
+
+    if (fotografia !== undefined) {
+        users[userIndex].fotografia = fotografia;
+    }
+
+    // Retornar usuario actualizado sin contraseña
+    const { password, ...userWithoutPassword } = users[userIndex];
+    return userWithoutPassword;
+};
+
 module.exports = {
     createUser,
     findUserByCredentials,
     emailExists,
     getAllUsers,
-    encryptPassword
+    encryptPassword,
+    getUserById,
+    verifyPassword,
+    updateProfile
 };
