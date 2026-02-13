@@ -42,7 +42,7 @@ MANIFEST
 
 # Logs y bases de datos
 *.log
-*.sql
+#*.sql
 *.sqlite
 *.db
 
