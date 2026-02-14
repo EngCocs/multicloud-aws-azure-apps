@@ -1,49 +1,167 @@
-import React, { useState } from 'react';
+// frontend/src/Views/client/Edicion.jsx
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Header from '../../components/client/Header';
 import MenuClient from '../../components/client/MenuClient';
+import userService from '../../services/userService';
+import authService from '../../services/authService';
 
 const Edicion = () => {
+  const navigate = useNavigate();
   const [activeView] = useState('perfil');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
-  const [fotoPreview, setFotoPreview] = useState('https://via.placeholder.com/150/6b46c1/ffffff?text=Usuario');
-  const fileInputRef = React.useRef(null);
+  const [fotoPreview, setFotoPreview] = useState('');
+  const [fotoFile, setFotoFile] = useState(null);
+  const [formData, setFormData] = useState({
+    nombre: '',
+    email: '',
+    currentPassword: ''
+  });
+  
+  const fileInputRef = useRef(null);
 
-  const perfil = {
-    nombre: 'Usuario Cliente',
-    email: 'cliente@email.com',
-    foto: 'https://via.placeholder.com/150/6b46c1/ffffff?text=Usuario'
-  };
+  const currentUser = authService.getCurrentUser();
 
-  const handleFileUpload = (e) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
+  // useEffect corregido - con dependencia específica
+  useEffect(() => {
+    if (currentUser) {
+      setFormData(prev => {
+        if (prev.nombre === currentUser.nombre && prev.email === currentUser.correo) {
+          return prev;
+        }
+        return {
+          nombre: currentUser.nombre || '',
+          email: currentUser.correo || '',
+          currentPassword: ''
+        };
+      });
+      
+      setFotoPreview(prev => {
+        const newPreview = `https://via.placeholder.com/150/6b46c1/ffffff?text=${currentUser.nombre?.charAt(0) || 'U'}`;
+        if (prev === newPreview) return prev;
+        return newPreview;
+      });
+      
+    } else {
+      navigate('/login');
+    }
+  }, [currentUser?.id_usuario, navigate]); // Usar id_usuario específico
+
+  // Manejadores de eventos
+  const handleFileUpload = useCallback(async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setError('');
+      
+      if (!file.type.startsWith('image/')) {
+        setError('Por favor selecciona una imagen válida');
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        setError('La imagen no debe superar los 5MB');
+        return;
+      }
+
+      setFotoFile(file);
+
       const reader = new FileReader();
       reader.onloadend = () => {
         setFotoPreview(reader.result);
       };
       reader.readAsDataURL(file);
-    }
-  };
 
-  const handleUploadClick = () => {
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
+    } catch (err) {
+      setError(err.message || 'Error al procesar la imagen');
     }
-  };
+  }, []);
 
-  const handleSaveChanges = () => {
-    alert('✅ Cambios guardados exitosamente');
-  };
+  const handleUploadClick = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleChange = useCallback((e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+    setError('');
+    setSuccess('');
+  }, []);
+
+  const handleSaveChanges = useCallback(async () => {
+    setError('');
+    setSuccess('');
+    setLoading(true);
+
+    try {
+      if (!formData.currentPassword) {
+        setError('Debes ingresar tu contraseña actual');
+        setLoading(false);
+        return;
+      }
+
+      if (!formData.nombre.trim()) {
+        setError('El nombre no puede estar vacío');
+        setLoading(false);
+        return;
+      }
+
+      const isValid = await userService.verifyPassword(formData.currentPassword);
+      
+      if (!isValid) {
+        setError('Contraseña incorrecta');
+        setLoading(false);
+        return;
+      }
+
+      let fotoUrl = null;
+      if (fotoFile) {
+        const uploadResult = await userService.uploadProfilePhoto(fotoFile);
+        fotoUrl = uploadResult.url;
+      }
+
+      const updateData = {
+        nombre: formData.nombre,
+        currentPassword: formData.currentPassword,
+        ...(fotoUrl && { foto_url: fotoUrl })
+      };
+
+      const result = await userService.updateProfile(updateData);
+
+      setSuccess('✅ Perfil actualizado correctamente');
+      
+      setFormData(prev => ({ ...prev, currentPassword: '' }));
+      
+      if (result.user) {
+        localStorage.setItem('userName', result.user.nombre);
+      }
+
+      setTimeout(() => {
+        setSuccess('');
+      }, 3000);
+
+    } catch (err) {
+      console.error('Error:', err);
+      setError(err.error || 'Error al guardar los cambios');
+    } finally {
+      setLoading(false);
+    }
+  }, [formData.nombre, formData.currentPassword, fotoFile]);
+
+  if (!currentUser) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-950 via-purple-900 to-black relative overflow-hidden">
-      {/* Elementos decorativos de fondo */}
+      {/* Elementos decorativos */}
       <div className="absolute inset-0 overflow-hidden">
         <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-600 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
         <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-pink-600 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-indigo-600 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
-        <div className="absolute top-0 left-0 right-0 h-96 bg-gradient-to-b from-purple-800/30 to-transparent"></div>
-        <div className="absolute bottom-0 left-0 right-0 h-96 bg-gradient-to-t from-black to-transparent"></div>
       </div>
 
       <Header />
@@ -53,11 +171,26 @@ const Edicion = () => {
         
         <main className="flex-1 p-6 md:p-8">
           <div className="max-w-3xl mx-auto">
+            {/* Header */}
             <div className="mb-8">
               <h2 className="text-3xl font-bold text-white drop-shadow-md">Editar Perfil</h2>
               <p className="text-purple-200 mt-2">Modifica tu información personal</p>
             </div>
             
+            {/* Mensajes */}
+            {error && (
+              <div className="mb-6 p-4 bg-red-500/20 border border-red-500/50 rounded-lg text-red-200">
+                {error}
+              </div>
+            )}
+
+            {success && (
+              <div className="mb-6 p-4 bg-green-500/20 border border-green-500/50 rounded-lg text-green-200">
+                {success}
+              </div>
+            )}
+            
+            {/* Formulario */}
             <div className="bg-gradient-to-br from-purple-900/50 to-purple-800/30 backdrop-blur-sm rounded-2xl p-8 border border-purple-500/30 shadow-2xl">
               <div className="flex flex-col md:flex-row gap-8">
                 {/* Foto de perfil */}
@@ -66,7 +199,7 @@ const Edicion = () => {
                     <div className="w-32 h-32 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 p-1">
                       <div className="w-full h-full rounded-full bg-purple-900 overflow-hidden">
                         <img 
-                          src={fotoPreview} 
+                          src={fotoPreview || `https://via.placeholder.com/150/6b46c1/ffffff?text=${currentUser.nombre?.charAt(0) || 'U'}`}
                           alt="Perfil" 
                           className="w-full h-full object-cover"
                         />
@@ -74,7 +207,9 @@ const Edicion = () => {
                     </div>
                     <button 
                       onClick={handleUploadClick}
-                      className="absolute bottom-0 right-0 bg-gradient-to-r from-purple-600 to-pink-600 p-2 rounded-full text-white shadow-lg hover:scale-110 transition"
+                      disabled={loading}
+                      className="absolute bottom-0 right-0 bg-gradient-to-r from-purple-600 to-pink-600 p-2 rounded-full text-white shadow-lg hover:scale-110 transition disabled:opacity-50"
+                      title="Cambiar foto"
                     >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -90,6 +225,7 @@ const Edicion = () => {
                     accept="image/*"
                     onChange={handleFileUpload}
                     className="hidden"
+                    disabled={loading}
                   />
                 </div>
                 
@@ -101,8 +237,11 @@ const Edicion = () => {
                     </label>
                     <input
                       type="text"
-                      defaultValue={perfil.nombre}
-                      className="w-full px-4 py-3 bg-purple-900/30 border border-purple-500/30 rounded-lg text-white placeholder-purple-300 focus:border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500/50 transition"
+                      name="nombre"
+                      value={formData.nombre}
+                      onChange={handleChange}
+                      disabled={loading}
+                      className="w-full px-4 py-3 bg-purple-900/30 border border-purple-500/30 rounded-lg text-white placeholder-purple-300 focus:border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500/50 transition disabled:opacity-50"
                     />
                   </div>
                   
@@ -112,7 +251,7 @@ const Edicion = () => {
                     </label>
                     <input
                       type="email"
-                      defaultValue={perfil.email}
+                      value={formData.email}
                       disabled
                       className="w-full px-4 py-3 bg-purple-900/20 border border-purple-500/20 rounded-lg text-gray-400 cursor-not-allowed"
                     />
@@ -126,13 +265,18 @@ const Edicion = () => {
                     <div className="relative">
                       <input
                         type={showPasswordConfirm ? "text" : "password"}
+                        name="currentPassword"
+                        value={formData.currentPassword}
+                        onChange={handleChange}
                         placeholder="Contraseña actual"
-                        className="w-full px-4 py-3 bg-purple-900/30 border border-purple-500/30 rounded-lg text-white placeholder-purple-300 focus:border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500/50 transition pr-12"
+                        disabled={loading}
+                        className="w-full px-4 py-3 bg-purple-900/30 border border-purple-500/30 rounded-lg text-white placeholder-purple-300 focus:border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500/50 transition pr-12 disabled:opacity-50"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPasswordConfirm(!showPasswordConfirm)}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-purple-400 hover:text-pink-400"
+                        disabled={loading}
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-purple-400 hover:text-pink-400 disabled:opacity-50"
                       >
                         {showPasswordConfirm ? (
                           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -146,13 +290,27 @@ const Edicion = () => {
                         )}
                       </button>
                     </div>
+                    <p className="text-purple-300 text-xs mt-2">
+                      * Necesario para guardar los cambios
+                    </p>
                   </div>
                   
                   <button 
                     onClick={handleSaveChanges}
-                    className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-lg font-medium transition transform hover:scale-105 shadow-lg"
+                    disabled={loading}
+                    className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-lg font-medium transition transform hover:scale-105 shadow-lg disabled:opacity-50 flex items-center justify-center gap-2"
                   >
-                    Guardar cambios
+                    {loading ? (
+                      <>
+                        <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        GUARDANDO...
+                      </>
+                    ) : (
+                      'GUARDAR CAMBIOS'
+                    )}
                   </button>
                 </div>
               </div>
@@ -161,7 +319,7 @@ const Edicion = () => {
         </main>
       </div>
 
-      <style jsx>{`
+      <style>{`
         @keyframes blob {
           0%, 100% { transform: translate(0, 0) scale(1); }
           33% { transform: translate(30px, -50px) scale(1.1); }
@@ -172,9 +330,6 @@ const Edicion = () => {
         }
         .animation-delay-2000 {
           animation-delay: 2s;
-        }
-        .animation-delay-4000 {
-          animation-delay: 4s;
         }
       `}</style>
     </div>
