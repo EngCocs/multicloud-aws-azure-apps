@@ -90,12 +90,18 @@ const MiLista = () => {
   }, [currentUser?.id_usuario, navigate, loadPlaylist]);
 
   // Abrir modal de confirmación
-  const openConfirmModal = (pelicula) => {
-    setConfirmModal({
-      isOpen: true,
-      pelicula
-    });
-  };
+// Abrir modal de confirmación
+const openConfirmModal = (pelicula) => {
+  console.log('🔍 DEBUG - Abriendo modal para película:', pelicula);
+  console.log('  - id:', pelicula.id);
+  console.log('  - id_pelicula:', pelicula.id_pelicula);
+  console.log('  - titulo:', pelicula.titulo);
+  
+  setConfirmModal({
+    isOpen: true,
+    pelicula
+  });
+};
 
   // Cerrar modal
   const closeConfirmModal = () => {

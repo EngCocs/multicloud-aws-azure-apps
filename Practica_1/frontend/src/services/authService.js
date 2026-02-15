@@ -3,39 +3,39 @@ import API from './api';
 
 const authService = {
   // Registro de usuario - POST /auth/registro
-  register: async (userData) => {
-    try {
-      // Validar datos antes de enviar
-      if (!userData.correo || !userData.nombre || !userData.password) {
-        throw { error: 'Todos los campos son obligatorios' };
-      }
-
-      console.log('📤 Enviando datos de registro:', {
-        correo: userData.correo,
-        nombre: userData.nombre,
-        tieneFoto: !!userData.foto_url
-      });
-
-      const response = await API.post('/auth/registro', {
-        correo: userData.correo,
-        nombre: userData.nombre,
-        password: userData.password,
-        foto_url: userData.foto_url || null
-      });
-      
-      console.log(' Registro exitoso:', response.data);
-      return response.data;
-    } catch (error) {
-      console.error(' Error en registro:', error);
-      
-      // Extraer mensaje de error del backend
-      if (error.response?.data?.error) {
-        throw { error: error.response.data.error };
-      }
-      
-      throw { error: 'Error en el registro. Intenta de nuevo.' };
+ // frontend/src/services/authService.js
+register: async (userData) => {
+  try {
+    if (!userData.correo || !userData.nombre || !userData.password) {
+      throw { error: 'Todos los campos son obligatorios' };
     }
-  },
+
+    console.log('📤 Enviando datos de registro:', {
+      correo: userData.correo,
+      nombre: userData.nombre,
+      tieneFoto: !!userData.foto_url
+    });
+
+    const response = await API.post('/auth/registro', {
+      correo: userData.correo,
+      nombre: userData.nombre,
+      password: userData.password,
+      confirmPassword: userData.confirmPassword || userData.password, // ← AGREGAR ESTO
+      foto_url: userData.foto_url || null
+    });
+    
+    console.log('✅ Registro exitoso:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('❌ Error en registro:', error);
+    
+    if (error.response?.data?.error) {
+      throw { error: error.response.data.error };
+    }
+    
+    throw { error: 'Error en el registro. Intenta de nuevo.' };
+  }
+},
 
   // Login - POST /auth/login
   login: async (correo, password) => {

@@ -1,3 +1,4 @@
+// backend_node/services/auth_service.js
 const crypto = require('crypto');
 const db = require('../config/db');
 
@@ -29,15 +30,16 @@ const emailExists = async (email) => {
   @param {string} userData.nombreCompleto
   @param {string} userData.email 
   @param {string} userData.password 
-  @param {string} userData.confirmPassword 
+  @param {string} userData.confirmPassword (opcional)
   @param {string} userData.fotografia  URL de la foto de perfil (opcional)
   @returns {Promise<Object>}  
  */
 const createUser = async (userData) => {
-    const { nombreCompleto, email, password, confirmPassword, fotografia } = userData;
+    const { nombreCompleto, email, password, fotografia } = userData;
+    // ✅ confirmPassword ya no es obligatorio
 
-    // Validaciones
-    if (!nombreCompleto || !email || !password || !confirmPassword) {
+    // Validaciones básicas
+    if (!nombreCompleto || !email || !password) {
         throw new Error('Todos los campos son obligatorios');
     }
 
@@ -52,7 +54,9 @@ const createUser = async (userData) => {
         throw new Error('El correo electronico ya esta registrado');
     }
 
-    if (password !== confirmPassword) {
+    // ✅ Validar confirmPassword SOLO si viene en los datos
+    const confirmPassword = userData.confirmPassword || password;
+    if (userData.confirmPassword && password !== confirmPassword) {
         throw new Error('Las contraseñas no coinciden');
     }
 

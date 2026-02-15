@@ -1,21 +1,23 @@
+// backend_node/src/config/db.js
 const { Pool } = require('pg');
+require('dotenv').config(); // ← Agregar esta línea para cargar variables de entorno
 
 // Configuración de la conexion a PostgreSQL
 const pool = new Pool({
-    user: process.env.DB_USER || 'postgres',
+    user: process.env.DB_USER || 'semi1_user',        // ← Cambiado
     host: process.env.DB_HOST || 'localhost',
-    database: process.env.DB_NAME || 'catalogo_cine',
-    password: process.env.DB_PASSWORD || 'postgres',
+    database: process.env.DB_NAME || 'semi1_db',      // ← Cambiado
+    password: process.env.DB_PASSWORD || 'mysecretpassword', // ← Cambiado
     port: process.env.DB_PORT || 5432,
 });
 
 // Verificar conexion
 pool.on('connect', () => {
-    console.log('Conectado a PostgreSQL');
+    console.log('✅ Conectado a PostgreSQL');
 });
 
 pool.on('error', (err) => {
-    console.error('Error en la conexión a PostgreSQL:', err);
+    console.error('❌ Error en la conexión a PostgreSQL:', err);
 });
 
 /**
@@ -26,10 +28,15 @@ pool.on('error', (err) => {
  */
 const query = async (text, params) => {
     const start = Date.now();
-    const res = await pool.query(text, params);
-    const duration = Date.now() - start;
-    console.log('Query ejecutada', { text, duration, rows: res.rowCount });
-    return res;
+    try {
+        const res = await pool.query(text, params);
+        const duration = Date.now() - start;
+        console.log('📊 Query ejecutada', { text, duration, rows: res.rowCount });
+        return res;
+    } catch (error) {
+        console.error('❌ Error en query:', error);
+        throw error;
+    }
 };
 
 module.exports = {
