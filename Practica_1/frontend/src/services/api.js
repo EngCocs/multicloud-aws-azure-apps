@@ -1,9 +1,27 @@
+// frontend/src/services/api.js
 import axios from 'axios';
 
-// En Vite, las variables de entorno deben empezar con VITE_
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-console.log('🔧 API URL configurada:', API_URL);
+const MODO = 'PYTHON';
+
+const CONFIG = {
+  NODE: {
+    url: 'http://localhost:3155',
+    nombre: 'node'
+  },
+  PYTHON: {
+    url: 'http://localhost:5000',
+    nombre: 'python'
+  }
+};
+
+// Seleccionar configuración
+const configuracion = CONFIG[MODO] || CONFIG.NODE;
+const API_URL = configuracion.url;
+const BACKEND_TYPE = configuracion.nombre;
+
+console.log(`🔧 Conectando a backend ${BACKEND_TYPE} en:`, API_URL);
+console.log(`💡 Para cambiar de backend, edita la variable MODO en api.js`);
 
 const API = axios.create({
   baseURL: API_URL,
@@ -16,7 +34,7 @@ const API = axios.create({
 // Interceptor para solicitudes
 API.interceptors.request.use(
   (config) => {
-    console.log(`📡 Enviando ${config.method.toUpperCase()} a:`, config.url);
+    console.log(`📡 [${BACKEND_TYPE}] Enviando ${config.method.toUpperCase()} a:`, config.url);
     return config;
   },
   (error) => {
@@ -28,7 +46,7 @@ API.interceptors.request.use(
 // Interceptor para respuestas
 API.interceptors.response.use(
   (response) => {
-    console.log(`✅ Respuesta de ${response.config.url}:`, response.data);
+    console.log(`✅ [${BACKEND_TYPE}] Respuesta de ${response.config.url}:`, response.data);
     return response;
   },
   (error) => {
@@ -38,7 +56,7 @@ API.interceptors.response.use(
     
     if (!error.response) {
       return Promise.reject({ 
-        error: 'Error de conexión con el servidor. ¿El backend está corriendo en ' + API_URL + '?' 
+        error: `Error de conexión con el backend ${BACKEND_TYPE} en ${API_URL}. ¿El servidor está corriendo?` 
       });
     }
     

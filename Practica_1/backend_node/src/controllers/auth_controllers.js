@@ -6,23 +6,7 @@ exports.register = async (req, res) => {
         // Aceptar campos de Python (correo, nombre) o Node (email, nombreCompleto)
         const nombreCompleto = req.body.nombre || req.body.nombreCompleto;
         const email = req.body.correo || req.body.email;
-        const { password, confirmPassword } = req.body;
-        
-        // Validar que se proporcione confirmPassword
-        if (!confirmPassword) {
-            return res.status(400).json({
-                success: false,
-                error: 'Debe confirmar la contraseña'
-            });
-        }
-
-        // Validar que las contraseñas coincidan
-        if (password !== confirmPassword) {
-            return res.status(400).json({
-                success: false,
-                error: 'Las contraseñas no coinciden'
-            });
-        }
+        const { password } = req.body;
         
         // Obtener ruta de la foto si se subio
         const fotografia = req.body.foto_url || (req.file ? `/uploads/${req.file.filename}` : null);
@@ -31,7 +15,7 @@ exports.register = async (req, res) => {
             nombreCompleto,
             email,
             password,
-            confirmPassword,
+            confirmPassword: req.body.confirmPassword, // Puede venir o no
             fotografia
         });
 
@@ -42,6 +26,7 @@ exports.register = async (req, res) => {
             user: result
         });
     } catch (error) {
+        console.error('❌ Error en registro:', error);
         res.status(400).json({
             success: false,
             error: error.message
@@ -49,7 +34,8 @@ exports.register = async (req, res) => {
     }
 };
 
-//login controller
+
+
 exports.login = async (req, res) => {
     try {
         // Aceptar campos de Python (correo) o Node (email)
@@ -79,6 +65,7 @@ exports.login = async (req, res) => {
             user
         });
     } catch (error) {
+        console.error('❌ Error en login:', error);
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor'

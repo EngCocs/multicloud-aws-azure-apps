@@ -20,19 +20,20 @@ const playlistService = {
     }
   },
 
-  // Obtener lista del usuario - GET /lista/{userId}
-  getUserPlaylist: async (userId) => {
-    try {
-      console.log(` Obteniendo lista del usuario ${userId}`);
-      
-      const response = await API.get(`/lista/${userId}`);
-      console.log(' Lista obtenida:', response.data);
-      return response.data;
-    } catch (error) {
-      console.error(' Error al cargar la lista:', error);
-      throw error.response?.data || { error: 'Error al cargar la lista' };
-    }
-  },
+// Obtener lista del usuario - GET /lista/{userId}
+getUserPlaylist: async (userId) => {
+  try {
+    console.log(` Obteniendo lista del usuario ${userId}`);
+    
+    const response = await API.get(`/lista/${userId}`);
+    console.log('✅ Respuesta del backend:', response.data); // ← AGREGAR ESTO
+    console.log('✅ Lista obtenida:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error(' Error al cargar la lista:', error);
+    throw error.response?.data || { error: 'Error al cargar la lista' };
+  }
+},
 
   //  NUEVO: Eliminar película de la lista - DELETE /lista/eliminar
   removeFromPlaylist: async (userId, movieId) => {
