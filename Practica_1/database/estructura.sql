@@ -106,7 +106,7 @@ INSERT INTO peliculas (
     'Inception',
     'Christopher Nolan',
     2010,
-    'https://bucket-s3.amazonaws.com/posters/inception.jpg',
+    'https://practica1-images-g6.s3.us-east-2.amazonaws.com/Inception.png',
     'https://www.youtube.com/watch?v=YoHD9XEInc0',
     'Disponible'
 ),
@@ -114,7 +114,7 @@ INSERT INTO peliculas (
     'Interstellar',
     'Christopher Nolan',
     2014,
-    'https://bucket-s3.amazonaws.com/posters/interstellar.jpg',
+    'https://practica1-images-g6.s3.us-east-2.amazonaws.com/Interstellar.jpg',
     'https://www.youtube.com/watch?v=zSWdZVtXT7E',
     'Disponible'
 ),
@@ -122,7 +122,7 @@ INSERT INTO peliculas (
     'The Matrix',
     'Lana Wachowski & Lilly Wachowski',
     1999,
-    'https://bucket-s3.amazonaws.com/posters/matrix.jpg',
+    'https://practica1-images-g6.s3.us-east-2.amazonaws.com/The+Matrix.jpg',
     'https://www.youtube.com/watch?v=vKQi3bBA1y8',
     'Disponible'
 ),
@@ -130,7 +130,7 @@ INSERT INTO peliculas (
     'The Godfather',
     'Francis Ford Coppola',
     1972,
-    'https://bucket-s3.amazonaws.com/posters/godfather.jpg',
+    'https://practica1-images-g6.s3.us-east-2.amazonaws.com/The+Godfather.jpg',
     'https://www.youtube.com/watch?v=sY1S34973zA',
     'Disponible'
 ),
@@ -138,7 +138,7 @@ INSERT INTO peliculas (
     'Avatar 3',
     'James Cameron',
     2025,
-    'https://bucket-s3.amazonaws.com/posters/avatar3.jpg',
+    'https://practica1-images-g6.s3.us-east-2.amazonaws.com/Avatar+3.jpg',
     'https://www.youtube.com/watch?v=d9MyW72ELq0',
     'Proximo estreno'
 ),
@@ -146,7 +146,7 @@ INSERT INTO peliculas (
     'Dune: Part Two',
     'Denis Villeneuve',
     2024,
-    'https://bucket-s3.amazonaws.com/posters/dune2.jpg',
+    'https://practica1-images-g6.s3.us-east-2.amazonaws.com/Dune+Part+Two.jpg',
     'https://www.youtube.com/watch?v=Way9Dexny3w',
     'Disponible'
 ),
@@ -154,7 +154,7 @@ INSERT INTO peliculas (
     'Oppenheimer',
     'Christopher Nolan',
     2023,
-    'https://bucket-s3.amazonaws.com/posters/oppenheimer.jpg',
+    'https://practica1-images-g6.s3.us-east-2.amazonaws.com/Oppenheimer.jpg',
     'https://www.youtube.com/watch?v=uYPbbksJxIg',
     'Disponible'
 ),
@@ -162,7 +162,7 @@ INSERT INTO peliculas (
     'Joker',
     'Todd Phillips',
     2019,
-    'https://bucket-s3.amazonaws.com/posters/joker.jpg',
+    'https://practica1-images-g6.s3.us-east-2.amazonaws.com/Joker.jpg',
     'https://www.youtube.com/watch?v=zAGVQLHvwOY',
     'Disponible'
 ),
@@ -170,7 +170,7 @@ INSERT INTO peliculas (
     'Gladiator 2',
     'Ridley Scott',
     2024,
-    'https://bucket-s3.amazonaws.com/posters/gladiator2.jpg',
+    'https://practica1-images-g6.s3.us-east-2.amazonaws.com/Gladiator+2.jpg',
     'https://www.youtube.com/watch?v=Yt7h8m8yE6A',
     'Proximo estreno'
 ),
@@ -178,7 +178,7 @@ INSERT INTO peliculas (
     'The Batman',
     'Matt Reeves',
     2022,
-    'https://bucket-s3.amazonaws.com/posters/thebatman.jpg',
+    'https://practica1-images-g6.s3.us-east-2.amazonaws.com/The+Batman.jpg',
     'https://www.youtube.com/watch?v=mqqft2x_Aa4',
     'Disponible'
 );
