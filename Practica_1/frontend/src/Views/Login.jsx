@@ -1,13 +1,14 @@
-
-
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import MenuPrincipal from '../components/principal/MenuPrincipal'
+import authService from '../services/authService'
 
-const Login = ({ onHomeClick, onRegisterClick }) => {
+const Login = ({ onHomeClick, onRegisterClick, onLoginSuccess }) => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
   const handleHomeClick = () => {
@@ -26,9 +27,36 @@ const Login = ({ onHomeClick, onRegisterClick }) => {
     }
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    navigate('/')
+    setError('')
+    setLoading(true)
+
+    // Validación básica
+    if (!email || !password) {
+      setError('Por favor completa todos los campos')
+      setLoading(false)
+      return
+    }
+
+    try {
+      const response = await authService.login(email, password)
+      
+      console.log('Login exitoso:', response)
+      
+      // Llamar al callback de éxito si existe
+      if (onLoginSuccess) {
+        onLoginSuccess()
+      } else {
+        navigate('/cliente/cartelera')
+      }
+      
+    } catch (err) {
+      console.error('Error en login:', err)
+      setError(err.error || 'Credenciales inválidas. Por favor intenta de nuevo.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -46,7 +74,7 @@ const Login = ({ onHomeClick, onRegisterClick }) => {
           <div className="absolute top-0 right-0 bottom-0 w-64 md:w-96 bg-gradient-to-l from-purple-900/60 via-purple-900/20 to-transparent z-5 blur-sm"></div>
 
           <div className="h-full flex flex-col justify-center max-w-md mx-auto relative z-20">
-            {/* Logo clickeable - AHORA SIN FONDO ADICIONAL */}
+            {/* Logo clickeable */}
             <div className="mb-12">
               <div 
                 className="flex items-center gap-3 mb-4 cursor-pointer hover:opacity-80 transition"
@@ -67,7 +95,14 @@ const Login = ({ onHomeClick, onRegisterClick }) => {
               <p className="text-purple-200 mt-3">Accede a tu cuenta para gestionar tu colección</p>
             </div>
 
-            {/* Formulario (resto del código se mantiene igual) */}
+            {/* Mensaje de error */}
+            {error && (
+              <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg text-red-200 text-sm">
+                {error}
+              </div>
+            )}
+
+            {/* Formulario */}
             <form className="space-y-8" onSubmit={handleSubmit}>
               {/* Campo Email */}
               <div>
@@ -85,7 +120,8 @@ const Login = ({ onHomeClick, onRegisterClick }) => {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-purple-800/40 border-2 border-purple-700/60 py-4 pl-10 pr-4 rounded-xl focus:border-pink-400 focus:ring-2 focus:ring-pink-400/30 outline-none transition placeholder-purple-300/60 shadow-inner"
+                    disabled={loading}
+                    className="w-full bg-purple-800/40 border-2 border-purple-700/60 py-4 pl-10 pr-4 rounded-xl focus:border-pink-400 focus:ring-2 focus:ring-pink-400/30 outline-none transition placeholder-purple-300/60 shadow-inner disabled:opacity-50"
                     placeholder="tucorreo@ejemplo.com"
                   />
                 </div>
@@ -107,13 +143,15 @@ const Login = ({ onHomeClick, onRegisterClick }) => {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full bg-purple-800/40 border-2 border-purple-700/60 py-4 pl-10 pr-12 rounded-xl focus:border-pink-400 focus:ring-2 focus:ring-pink-400/30 outline-none transition placeholder-purple-300/60 shadow-inner"
+                    disabled={loading}
+                    className="w-full bg-purple-800/40 border-2 border-purple-700/60 py-4 pl-10 pr-12 rounded-xl focus:border-pink-400 focus:ring-2 focus:ring-pink-400/30 outline-none transition placeholder-purple-300/60 shadow-inner disabled:opacity-50"
                     placeholder="••••••••"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-purple-300 hover:text-white transition"
+                    disabled={loading}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-purple-300 hover:text-white transition disabled:opacity-50"
                   >
                     {showPassword ? (
                       <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -132,9 +170,20 @@ const Login = ({ onHomeClick, onRegisterClick }) => {
               {/* Botón de Login */}
               <button
                 type="submit"
-                className="w-full py-4 bg-white text-purple-900 hover:bg-purple-100 font-bold rounded-xl transition duration-300 shadow-lg hover:shadow-2xl flex items-center justify-center transform hover:-translate-y-0.5 active:translate-y-0"
+                disabled={loading}
+                className="w-full py-4 bg-white text-purple-900 hover:bg-purple-100 font-bold rounded-xl transition duration-300 shadow-lg hover:shadow-2xl flex items-center justify-center transform hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                INGRESAR
+                {loading ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-purple-900" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    INGRESANDO...
+                  </>
+                ) : (
+                  'INGRESAR'
+                )}
               </button>
             </form>
 
@@ -145,7 +194,8 @@ const Login = ({ onHomeClick, onRegisterClick }) => {
                 <button
                   type="button"
                   onClick={handleRegisterClick}
-                  className="font-bold text-white hover:text-pink-200 underline transition hover:scale-105 inline-block"
+                  disabled={loading}
+                  className="font-bold text-white hover:text-pink-200 underline transition hover:scale-105 inline-block disabled:opacity-50"
                 >
                   Regístrate aquí
                 </button>
@@ -154,7 +204,7 @@ const Login = ({ onHomeClick, onRegisterClick }) => {
           </div>
         </div>
 
-        {/* Columna derecha - Imagen (se mantiene igual) */}
+        {/* Columna derecha - Imagen */}
         <div className="col-span-1 md:col-span-7 relative min-h-[400px] md:min-h-[calc(100vh-80px)]">
           {/* Degradado desde la izquierda */}
           <div className="absolute top-0 left-0 bottom-0 w-32 md:w-48 bg-gradient-to-r from-purple-900/90 via-purple-900/70 to-transparent z-10"></div>
