@@ -4,35 +4,25 @@ import API from './api';
 const authService = {
   // Registro de usuario - POST /auth/registro
  // frontend/src/services/authService.js
-register: async (userData) => {
+register: async (formData) => {
   try {
-    if (!userData.correo || !userData.nombre || !userData.password) {
-      throw { error: 'Todos los campos son obligatorios' };
+    // Validación básica
+    if (!(formData instanceof FormData)) {
+      throw { error: 'Los datos deben enviarse como FormData.' };
     }
 
-    console.log('📤 Enviando datos de registro:', {
-      correo: userData.correo,
-      nombre: userData.nombre,
-      tieneFoto: !!userData.foto_url
+    const response = await API.post('/auth/registro', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
     });
-
-    const response = await API.post('/auth/registro', {
-      correo: userData.correo,
-      nombre: userData.nombre,
-      password: userData.password,
-      confirmPassword: userData.confirmPassword || userData.password, // ← AGREGAR ESTO
-      foto_url: userData.foto_url || null
-    });
-    
     console.log('✅ Registro exitoso:', response.data);
     return response.data;
   } catch (error) {
     console.error('❌ Error en registro:', error);
-    
     if (error.response?.data?.error) {
       throw { error: error.response.data.error };
     }
-    
     throw { error: 'Error en el registro. Intenta de nuevo.' };
   }
 },
@@ -56,10 +46,10 @@ register: async (userData) => {
         localStorage.setItem('userId', response.data.id_usuario.toString());
         localStorage.setItem('userName', response.data.nombre);
         localStorage.setItem('userEmail', correo);
-        
+        localStorage.setItem('userPhoto', response.data.foto_perfil_url || '');
         console.log(' Login exitoso para:', response.data.nombre);
       }
-      
+
       return response.data;
     } catch (error) {
       console.error(' Error en login:', error);
@@ -85,12 +75,13 @@ register: async (userData) => {
     const userId = localStorage.getItem('userId');
     const userName = localStorage.getItem('userName');
     const userEmail = localStorage.getItem('userEmail');
-    
+    const userPhoto = localStorage.getItem('userPhoto');
     if (userId && userName) {
       return {
         id_usuario: parseInt(userId),
         nombre: userName,
-        correo: userEmail
+        correo: userEmail,
+        foto_perfil_url: userPhoto || ''
       };
     }
     return null;

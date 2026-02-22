@@ -164,21 +164,25 @@ const Registro = ({ onHomeClick, onLoginClick, onRegisterSuccess }) => {
     setLoading(true)
 
     try {
-      // Preparar datos para enviar
-      const userData = {
-        correo: formData.email,
-        nombre: formData.nombreCompleto,
-        password: formData.password,
-        foto_url: null // Por ahora null hasta implementar S3
+
+      // Preparar datos para enviar como FormData
+      const form = new FormData()
+      form.append('correo', formData.email)
+      form.append('nombre', formData.nombreCompleto)
+      form.append('password', formData.password)
+      if (formData.fotografia) {
+        form.append('foto', formData.fotografia)
       }
 
-      console.log('Enviando datos de registro:', {
-        ...userData,
-        password: '***'
+      console.log('Enviando datos de registro (FormData):', {
+        correo: formData.email,
+        nombre: formData.nombreCompleto,
+        password: '***',
+        tieneFoto: !!formData.fotografia
       })
 
       // Registrar usuario
-      const response = await authService.register(userData)
+      const response = await authService.register(form)
 
       console.log('Registro exitoso:', response)
 
