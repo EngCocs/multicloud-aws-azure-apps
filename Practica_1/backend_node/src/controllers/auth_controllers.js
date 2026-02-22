@@ -1,21 +1,29 @@
 const authService = require('../services/auth_service');
+const s3Service = require('../services/s3_service');
 
 
 exports.register = async (req, res) => {
     try {
-        // Aceptar campos de Python (correo, nombre) o Node (email, nombreCompleto)
+        // Aceptar campos de Python o Node
         const nombreCompleto = req.body.nombre || req.body.nombreCompleto;
         const email = req.body.correo || req.body.email;
-        const { password } = req.body;
+        const password = req.body.contrasena || req.body.password;
+        const confirmPassword = req.body.confirmarContrasena || req.body.confirmPassword;
         
-        // Obtener ruta de la foto si se subio
-        const fotografia = req.body.foto_url || (req.file ? `/uploads/${req.file.filename}` : null);
+        // Subir foto a S3 si se envio un archivo
+        let fotografia = req.body.foto_url || null;
+        
+        if (req.file) {
+            // Subir la imagen a S3 en la carpeta Fotos_Perfil
+            fotografia = await s3Service.uploadProfileImage(req.file);
+            console.log(' Foto de perfil subida a S3:', fotografia);
+        }
 
         const result = await authService.createUser({
             nombreCompleto,
             email,
             password,
-            confirmPassword: req.body.confirmPassword, // Puede venir o no
+            confirmPassword, // Ahora es obligatorio
             fotografia
         });
 
@@ -26,7 +34,7 @@ exports.register = async (req, res) => {
             user: result
         });
     } catch (error) {
-        console.error('❌ Error en registro:', error);
+        console.error(' Error en registro:', error);
         res.status(400).json({
             success: false,
             error: error.message
@@ -38,9 +46,9 @@ exports.register = async (req, res) => {
 
 exports.login = async (req, res) => {
     try {
-        // Aceptar campos de Python (correo) o Node (email)
+        // Aceptar campos de Python
         const email = req.body.correo || req.body.email;
-        const { password } = req.body;
+        const password = req.body.contrasena || req.body.password;
 
         if (!email || !password) {
             return res.status(400).json({
@@ -65,7 +73,7 @@ exports.login = async (req, res) => {
             user
         });
     } catch (error) {
-        console.error('❌ Error en login:', error);
+        console.error(' Error en login:', error);
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor'
@@ -126,8 +134,12 @@ exports.updateProfile = async (req, res) => {
         const { userId } = req.params;
         const { nombreCompleto, currentPassword } = req.body;
         
-        // Obtener ruta de la nueva foto si se subio
-        const fotografia = req.file ? `/uploads/${req.file.filename}` : undefined;
+        // Subir nueva foto a S3 si se envio
+        let fotografia = undefined;
+        if (req.file) {
+            fotografia = await s3Service.uploadProfileImage(req.file, userId);
+            console.log(' Foto de perfil actualizada en S3:', fotografia);
+        }
 
         const result = await authService.updateProfile(userId, {
             nombreCompleto,
