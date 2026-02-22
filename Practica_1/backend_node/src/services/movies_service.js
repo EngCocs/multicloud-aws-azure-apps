@@ -24,8 +24,8 @@ const getAllMovies = async () => {
 
 /**
   Obtiene peliculas filtradas por estado
-  @param {string} estado - Disponible o Proximo estreno
-  @returns {Promise<Array>} Lista de peliculas filtradas
+  @param {string} estado 
+  @returns {Promise<Array>} 
  */
 const getMoviesByStatus = async (estado) => {
     const result = await db.query(
