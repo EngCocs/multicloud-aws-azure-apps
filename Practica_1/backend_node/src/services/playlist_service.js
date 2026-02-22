@@ -3,14 +3,14 @@ const db = require('../config/db');
 
 const playlistService = {
     /**
-     * Obtener lista de reproduccion de un usuario
-     * @param {number} userId 
-     * @returns {Promise<Array>}
+      Obtener lista de reproduccion de un usuario
+      @param {number} userId 
+      @returns {Promise<Array>}
      */
     /**
- * Obtener lista de reproduccion de un usuario
- * @param {number} userId 
- * @returns {Promise<Array>}
+  Obtener lista de reproduccion de un usuario
+  @param {number} userId 
+  @returns {Promise<Array>}
  */
 getPlaylist: async (userId) => {
     try {
@@ -32,16 +32,16 @@ getPlaylist: async (userId) => {
         const result = await db.query(query, [userId]);
         return result.rows;  // Esto ya incluye id_pelicula
     } catch (error) {
-        console.error('❌ Error en getPlaylist:', error);
+        console.error(' Error en getPlaylist:', error);
         throw error;
     }
 },
 
     /**
-     * Agregar pelicula a la lista
-     * @param {number} userId 
-     * @param {number} peliculaId 
-     * @returns {Promise<Object>}
+      Agregar pelicula a la lista
+      @param {number} userId 
+      @param {number} peliculaId 
+      @returns {Promise<Object>}
      */
     addToPlaylist: async (userId, peliculaId) => {
         try {
@@ -77,20 +77,20 @@ getPlaylist: async (userId) => {
                 pelicula: peliculaResult.rows[0]
             };
         } catch (error) {
-            console.error('❌ Error en addToPlaylist:', error);
+            console.error(' Error en addToPlaylist:', error);
             throw error;
         }
     },
 
     /**
-     * ✅ CORREGIDO: Eliminar pelicula de la lista
-     * @param {number} userId 
-     * @param {number} peliculaId 
-     * @returns {Promise<Object>}
+     Eliminar pelicula de la lista
+      @param {number} userId 
+      @param {number} peliculaId 
+      @returns {Promise<Object>}
      */
     removeFromPlaylist: async (userId, peliculaId) => {
         try {
-            console.log('🔍 Verificando si existe en lista:', { userId, peliculaId });
+            console.log(' Verificando si existe en lista:', { userId, peliculaId });
 
             // Verificar si existe en la lista
             const checkQuery = `
@@ -111,23 +111,23 @@ getPlaylist: async (userId) => {
             `;
             const result = await db.query(deleteQuery, [userId, peliculaId]);
 
-            console.log('✅ Película eliminada, ID lista:', result.rows[0]?.id_lista);
+            console.log(' Pelicula eliminada, ID lista:', result.rows[0]?.id_lista);
 
             return {
                 success: true,
-                message: 'Película eliminada correctamente',
+                message: 'Pelicula eliminada correctamente',
                 id_lista: result.rows[0]?.id_lista
             };
         } catch (error) {
-            console.error('❌ Error en removeFromPlaylist:', error);
+            console.error(' Error en removeFromPlaylist:', error);
             throw error;
         }
     },
 
     /**
-     * Limpiar toda la lista del usuario
-     * @param {number} userId 
-     * @returns {Promise<Object>}
+      Limpiar toda la lista del usuario
+      @param {number} userId 
+      @returns {Promise<Object>}
      */
     clearPlaylist: async (userId) => {
         try {
@@ -139,16 +139,16 @@ getPlaylist: async (userId) => {
                 message: 'Lista de reproduccion limpiada exitosamente'
             };
         } catch (error) {
-            console.error('❌ Error en clearPlaylist:', error);
+            console.error(' Error en clearPlaylist:', error);
             throw error;
         }
     },
 
     /**
-     * Verificar si una pelicula está en la lista
-     * @param {number} userId 
-     * @param {number} peliculaId 
-     * @returns {Promise<boolean>}
+      Verificar si una pelicula est en la lista
+      @param {number} userId 
+      @param {number} peliculaId 
+      @returns {Promise<boolean>}
      */
     isInPlaylist: async (userId, peliculaId) => {
         try {
@@ -160,7 +160,7 @@ getPlaylist: async (userId) => {
             
             return result.rows.length > 0;
         } catch (error) {
-            console.error('❌ Error en isInPlaylist:', error);
+            console.error(' Error en isInPlaylist:', error);
             throw error;
         }
     }

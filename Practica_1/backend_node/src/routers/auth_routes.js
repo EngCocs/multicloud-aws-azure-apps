@@ -1,20 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const path = require('path');
 const authController = require('../controllers/auth_controllers');
 
-// Configuracion de multer para subir fotos
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, path.join(__dirname, '../../uploads'));
-    },
-    filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        const extension = path.extname(file.originalname);
-        cb(null, `foto-${uniqueSuffix}${extension}`);
-    }
-});
+
+// El archivo se guarda en memoria
+const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
     // Solo permitir imagenes
