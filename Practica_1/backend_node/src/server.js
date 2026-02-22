@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = () => {
     try {
-        app.listen(PORT, () => {
+        app.listen(PORT, '0.0.0.0', () => {
             
             console.log(` Servidor Node.js iniciado correctamente`);
             console.log(`Puerto: ${PORT}`);

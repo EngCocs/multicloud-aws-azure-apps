@@ -10,7 +10,7 @@ const CONFIG = {
     nombre: 'node'
   },
   PYTHON: {
-    url: 'http://localhost:5000',
+    url: 'http://practica1grupo6-867651682.us-east-2.elb.amazonaws.com',
     nombre: 'python'
   }
 };
