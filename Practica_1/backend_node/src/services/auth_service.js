@@ -35,12 +35,11 @@ const emailExists = async (email) => {
   @returns {Promise<Object>}  
  */
 const createUser = async (userData) => {
-    const { nombreCompleto, email, password, fotografia } = userData;
-    // ✅ confirmPassword ya no es obligatorio
+    const { nombreCompleto, email, password, confirmPassword, fotografia } = userData;
 
-    // Validaciones básicas
-    if (!nombreCompleto || !email || !password) {
-        throw new Error('Todos los campos son obligatorios');
+    // Validaciones basica confirmPassword  es obligatorio
+    if (!nombreCompleto || !email || !password || !confirmPassword) {
+        throw new Error('Todos los campos son obligatorios (nombre, correo, contraseña y confirmar contraseña)');
     }
 
     // Validar formato de email
@@ -54,9 +53,8 @@ const createUser = async (userData) => {
         throw new Error('El correo electronico ya esta registrado');
     }
 
-    // ✅ Validar confirmPassword SOLO si viene en los datos
-    const confirmPassword = userData.confirmPassword || password;
-    if (userData.confirmPassword && password !== confirmPassword) {
+    // Validar que las contraseñas coincidan (obligatorio)
+    if (password !== confirmPassword) {
         throw new Error('Las contraseñas no coinciden');
     }
 
