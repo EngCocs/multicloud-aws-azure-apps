@@ -23,32 +23,25 @@ const Edicion = () => {
   
   const fileInputRef = useRef(null);
 
-  const currentUser = authService.getCurrentUser();
+  const [currentUser, setCurrentUser] = useState(authService.getCurrentUser());
 
   // useEffect corregido - con dependencia específica
   useEffect(() => {
     if (currentUser) {
-      setFormData(prev => {
-        if (prev.nombre === currentUser.nombre && prev.email === currentUser.correo) {
-          return prev;
-        }
-        return {
-          nombre: currentUser.nombre || '',
-          email: currentUser.correo || '',
-          currentPassword: ''
-        };
-      });
-      
-      setFotoPreview(prev => {
-        const newPreview = `https://via.placeholder.com/150/6b46c1/ffffff?text=${currentUser.nombre?.charAt(0) || 'U'}`;
-        if (prev === newPreview) return prev;
-        return newPreview;
-      });
-      
+      setFormData(prev => ({
+        nombre: currentUser.nombre || '',
+        email: currentUser.correo || '',
+        currentPassword: ''
+      }));
+      if (currentUser.foto_perfil_url && currentUser.foto_perfil_url.trim() !== "") {
+        setFotoPreview(currentUser.foto_perfil_url);
+      } else {
+        setFotoPreview(null);
+      }
     } else {
       navigate('/login');
     }
-  }, [currentUser?.id_usuario, navigate]); // Usar id_usuario específico
+  }, [currentUser, navigate]);
 
   // Manejadores de eventos
   const handleFileUpload = useCallback(async (e) => {
@@ -118,16 +111,12 @@ const Edicion = () => {
         return;
       }
 
-      let fotoUrl = null;
-      if (fotoFile) {
-        const uploadResult = await userService.uploadProfilePhoto(fotoFile);
-        fotoUrl = uploadResult.url;
-      }
 
+      // Enviar nombre, contraseña y foto (si hay) al backend
       const updateData = {
         nombre: formData.nombre,
         currentPassword: formData.currentPassword,
-        ...(fotoUrl && { foto_url: fotoUrl })
+        foto: fotoFile || undefined
       };
 
       const result = await userService.updateProfile(updateData);
@@ -198,11 +187,19 @@ const Edicion = () => {
                   <div className="relative group">
                     <div className="w-32 h-32 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 p-1">
                       <div className="w-full h-full rounded-full bg-purple-900 overflow-hidden">
-                        <img 
-                          src={fotoPreview || `https://via.placeholder.com/150/6b46c1/ffffff?text=${currentUser.nombre?.charAt(0) || 'U'}`}
-                          alt="Perfil" 
-                          className="w-full h-full object-cover"
-                        />
+                        {fotoPreview ? (
+                          <img 
+                            src={fotoPreview}
+                            alt="Perfil" 
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <img 
+                            src={`https://via.placeholder.com/150/6b46c1/ffffff?text=${currentUser.nombre?.charAt(0) || 'U'}`}
+                            alt="Perfil"
+                            className="w-full h-full object-cover"
+                          />
+                        )}
                       </div>
                     </div>
                     <button 

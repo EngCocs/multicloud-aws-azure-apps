@@ -5,14 +5,13 @@ import { FaEnvelope, FaCamera, FaUpload } from 'react-icons/fa'
 import { MdEmail, MdPerson, MdPhotoCamera } from 'react-icons/md'
 import { RiLockPasswordFill } from 'react-icons/ri'
 import MenuPrincipal from '../components/principal/MenuPrincipal'
+import CameraCapture from '../components/Camera/CameraCapture'
 import authService from '../services/authService'
 import uploadService from '../services/uploadService'
 
 const Registro = ({ onHomeClick, onLoginClick, onRegisterSuccess }) => {
   const navigate = useNavigate()
   const fileInputRef = useRef(null)
-  const videoRef = useRef(null)
-  const canvasRef = useRef(null)
   
   const [formData, setFormData] = useState({
     nombreCompleto: '',
@@ -26,8 +25,6 @@ const Registro = ({ onHomeClick, onLoginClick, onRegisterSuccess }) => {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [showCamera, setShowCamera] = useState(false)
-  const [cameraStream, setCameraStream] = useState(null)
-  const [isTakingPhoto, setIsTakingPhoto] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [successMessage, setSuccessMessage] = useState('')
@@ -59,27 +56,31 @@ const Registro = ({ onHomeClick, onLoginClick, onRegisterSuccess }) => {
     setError('')
   }
 
-  // En Registro.jsx - Función handleFileUpload corregida
-const handleFileUpload = async (e) => {
-  const file = e.target.files?.[0]
-  if (!file) return
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
 
-  try {
-    // Validar archivo usando uploadService
-    await uploadService.preparePhoto(file)  // <-- Ahora sí existe la función
-    
-    setFormData(prev => ({ ...prev, fotografia: file }))
-    
-    // Crear vista previa
-    const preview = await uploadService.fileToBase64(file)
-    setFotoPreview(preview)
-    setFieldErrors(prev => ({ ...prev, fotografia: '' }))
-    
-  } catch (error) {
-    console.error('Error al procesar foto:', error)
-    setFieldErrors(prev => ({ ...prev, fotografia: error.message }))
+    try {
+      // Validar archivo usando uploadService
+      await uploadService.preparePhoto(file)
+      
+      setFormData(prev => ({ ...prev, fotografia: file }))
+      
+      // Limpiar preview anterior si existe
+      if (fotoPreview) {
+        URL.revokeObjectURL(fotoPreview)
+      }
+      
+      // Crear vista previa
+      const preview = await uploadService.fileToBase64(file)
+      setFotoPreview(preview)
+      setFieldErrors(prev => ({ ...prev, fotografia: '' }))
+      
+    } catch (error) {
+      console.error('Error al procesar foto:', error)
+      setFieldErrors(prev => ({ ...prev, fotografia: error.message }))
+    }
   }
-}
 
   const handleUploadClick = () => {
     if (fileInputRef.current) {
@@ -87,121 +88,33 @@ const handleFileUpload = async (e) => {
     }
   }
 
-  const handleCameraClick = async () => {
-    try {
-      setFotoPreview(null)
-      setFormData(prev => ({ ...prev, fotografia: null }))
-      setIsTakingPhoto(true)
-      setError('')
-      setFieldErrors(prev => ({ ...prev, fotografia: '' }))
-      
-      if (cameraStream) {
-        cameraStream.getTracks().forEach(track => track.stop())
-      }
-      
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { 
-          facingMode: 'user',
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        } 
-      })
-      
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        setCameraStream(stream)
-        setShowCamera(true)
-        await videoRef.current.play()
-      }
-    } catch (error) {
-      console.error('Error al acceder a la cámara:', error)
-      setFieldErrors({ 
-        fotografia: 'No se pudo acceder a la cámara. Verifica los permisos.' 
-      })
-      setIsTakingPhoto(false)
-    }
+  const handleCameraClick = () => {
+    setFotoPreview(null)
+    setFormData(prev => ({ ...prev, fotografia: null }))
+    setShowCamera(true)
+    setError('')
+    setFieldErrors(prev => ({ ...prev, fotografia: '' }))
   }
 
-  const handleTakePhoto = () => {
-    if (videoRef.current && canvasRef.current) {
-      const video = videoRef.current
-      const canvas = canvasRef.current
-      const context = canvas.getContext('2d')
-      
-      canvas.width = video.videoWidth || 640
-      canvas.height = video.videoHeight || 480
-      
-      context.drawImage(video, 0, 0, canvas.width, canvas.height)
-      
-      canvas.toBlob((blob) => {
-        if (blob) {
-          const file = new File([blob], `foto_${Date.now()}.jpg`, { type: 'image/jpeg' })
-          
-          setFormData(prev => ({ ...prev, fotografia: file }))
-          
-          const imageUrl = URL.createObjectURL(blob)
-          setFotoPreview(imageUrl)
-          
-          handleCloseCamera()
-          setIsTakingPhoto(false)
-          setFieldErrors(prev => ({ ...prev, fotografia: '' }))
-        }
-      }, 'image/jpeg', 0.9)
-    }
-  }
-
-  const handleCloseCamera = () => {
-    if (cameraStream) {
-      cameraStream.getTracks().forEach(track => track.stop())
-      setCameraStream(null)
-    }
+  const handlePhotoCapture = (photoFile) => {
+    setFormData(prev => ({ ...prev, fotografia: photoFile }))
+    
+    // Crear preview
+    const preview = URL.createObjectURL(photoFile)
+    setFotoPreview(preview)
     setShowCamera(false)
-    setIsTakingPhoto(false)
-    if (videoRef.current) {
-      videoRef.current.srcObject = null
-    }
-  }
-
-  const handleSwitchCamera = async () => {
-    if (!cameraStream) return
-
-    try {
-      const currentTrack = cameraStream.getVideoTracks()[0]
-      const currentFacingMode = currentTrack.getSettings().facingMode || 'user'
-      
-      cameraStream.getTracks().forEach(track => track.stop())
-      
-      const newFacingMode = currentFacingMode === 'user' ? 'environment' : 'user'
-      
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { 
-          facingMode: newFacingMode,
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        } 
-      })
-      
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        setCameraStream(stream)
-      }
-    } catch (error) {
-      console.error('Error al cambiar de cámara:', error)
-      setError('No se pudo cambiar la cámara')
-    }
+    setFieldErrors(prev => ({ ...prev, fotografia: '' }))
   }
 
   const removeImage = () => {
     setFormData(prev => ({ ...prev, fotografia: null }))
+    if (fotoPreview) {
+      URL.revokeObjectURL(fotoPreview)
+    }
     setFotoPreview(null)
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
-  }
-
-  const handleCancelCapture = () => {
-    handleCloseCamera()
-    setFotoPreview(null)
   }
 
   const validateForm = () => {
@@ -251,21 +164,25 @@ const handleFileUpload = async (e) => {
     setLoading(true)
 
     try {
-      // Preparar datos para enviar
-      const userData = {
-        correo: formData.email,
-        nombre: formData.nombreCompleto,
-        password: formData.password,
-        foto_url: null // Por ahora null hasta implementar S3
+
+      // Preparar datos para enviar como FormData
+      const form = new FormData()
+      form.append('correo', formData.email)
+      form.append('nombre', formData.nombreCompleto)
+      form.append('password', formData.password)
+      if (formData.fotografia) {
+        form.append('foto', formData.fotografia)
       }
 
-      console.log('Enviando datos de registro:', {
-        ...userData,
-        password: '***'
+      console.log('Enviando datos de registro (FormData):', {
+        correo: formData.email,
+        nombre: formData.nombreCompleto,
+        password: '***',
+        tieneFoto: !!formData.fotografia
       })
 
       // Registrar usuario
-      const response = await authService.register(userData)
+      const response = await authService.register(form)
 
       console.log('Registro exitoso:', response)
 
@@ -279,6 +196,10 @@ const handleFileUpload = async (e) => {
         confirmPassword: '',
         fotografia: null
       })
+      
+      if (fotoPreview) {
+        URL.revokeObjectURL(fotoPreview)
+      }
       setFotoPreview(null)
       setFieldErrors({})
 
@@ -306,6 +227,14 @@ const handleFileUpload = async (e) => {
         onRegisterClick={() => navigate('/registro')}
       />
 
+      {/* Modal de cámara */}
+      {showCamera && (
+        <CameraCapture
+          onCapture={handlePhotoCapture}
+          onClose={() => setShowCamera(false)}
+        />
+      )}
+
       <div className="min-h-screen bg-gradient-to-br from-purple-900 via-purple-800 to-indigo-900 relative overflow-hidden">
         {/* Elementos decorativos */}
         <div className="absolute inset-0 overflow-hidden">
@@ -320,7 +249,7 @@ const handleFileUpload = async (e) => {
               Crear Cuenta
             </h1>
             <p className="text-lg text-purple-200">
- Únete a CloudCinema y disfruta del mejor contenido
+              Únete a CloudCinema y disfruta del mejor contenido
             </p>
           </div>
 
@@ -359,14 +288,7 @@ const handleFileUpload = async (e) => {
                         <div className="relative mb-3">
                           <div className="w-32 h-32 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 p-1">
                             <div className="w-full h-full rounded-full bg-purple-900 overflow-hidden">
-                              {showCamera && isTakingPhoto ? (
-                                <video
-                                  ref={videoRef}
-                                  autoPlay
-                                  playsInline
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : fotoPreview ? (
+                              {fotoPreview ? (
                                 <img 
                                   src={fotoPreview} 
                                   alt="Preview" 
@@ -380,7 +302,7 @@ const handleFileUpload = async (e) => {
                             </div>
                           </div>
                           
-                          {fotoPreview && !showCamera && (
+                          {fotoPreview && (
                             <button
                               type="button"
                               onClick={removeImage}
@@ -399,65 +321,28 @@ const handleFileUpload = async (e) => {
                           <p className="text-red-300 text-xs mb-2">{fieldErrors.fotografia}</p>
                         )}
 
-                        {/* Controles */}
-                        {showCamera && isTakingPhoto ? (
-                          <div className="flex flex-col gap-2 w-full">
-                            <div className="flex gap-2">
-                              <button
-                                type="button"
-                                onClick={handleTakePhoto}
-                                disabled={loading}
-                                className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-3 py-2 rounded-lg text-sm transition flex items-center justify-center gap-1"
-                              >
-                                <FaCamera />
-                                Tomar
-                              </button>
-                              
-                              <button
-                                type="button"
-                                onClick={handleSwitchCamera}
-                                disabled={loading}
-                                className="bg-purple-700 hover:bg-purple-800 text-white px-3 py-2 rounded-lg text-sm transition"
-                                title="Cambiar cámara"
-                              >
-                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
-                                </svg>
-                              </button>
-                            </div>
-                            
-                            <button
-                              type="button"
-                              onClick={handleCancelCapture}
-                              disabled={loading}
-                              className="bg-gray-600 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-sm transition"
-                            >
-                              Cancelar
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex gap-2 w-full">
-                            <button
-                              type="button"
-                              onClick={handleCameraClick}
-                              disabled={loading}
-                              className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-3 py-2 rounded-lg text-sm transition flex items-center justify-center gap-1"
-                            >
-                              <FaCamera />
-                              Cámara
-                            </button>
-                            
-                            <button
-                              type="button"
-                              onClick={handleUploadClick}
-                              disabled={loading}
-                              className="flex-1 bg-purple-700 hover:bg-purple-800 text-white px-3 py-2 rounded-lg text-sm transition flex items-center justify-center gap-1"
-                            >
-                              <FaUpload />
-                              Subir
-                            </button>
-                          </div>
-                        )}
+                        {/* Botones */}
+                        <div className="flex gap-2 w-full">
+                          <button
+                            type="button"
+                            onClick={handleCameraClick}
+                            disabled={loading}
+                            className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-3 py-2 rounded-lg text-sm transition flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <FaCamera />
+                            Cámara
+                          </button>
+                          
+                          <button
+                            type="button"
+                            onClick={handleUploadClick}
+                            disabled={loading}
+                            className="flex-1 bg-purple-700 hover:bg-purple-800 text-white px-3 py-2 rounded-lg text-sm transition flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <FaUpload />
+                            Subir
+                          </button>
+                        </div>
 
                         <input
                           ref={fileInputRef}
@@ -466,7 +351,6 @@ const handleFileUpload = async (e) => {
                           onChange={handleFileUpload}
                           className="hidden"
                         />
-                        <canvas ref={canvasRef} className="hidden" />
                       </div>
                     </div>
                   </div>
