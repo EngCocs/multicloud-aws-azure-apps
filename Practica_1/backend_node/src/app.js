@@ -21,8 +21,13 @@ app.use('/peliculas', moviesRoutes);
 app.use('/lista', playlistRoutes);
 
 // Ruta de prueba
-app.get('/api/health', (req, res) => {
+app.get('/api/health', (req, res) => {x
     res.json({ status: 'ok', message: 'Backend funcionando correctamente' });
+});
+
+//  Endpoint de verificación de estado /check
+app.get('/check', (req, res) => {
+    res.status(200).send('OK');
 });
 
 module.exports = app;
