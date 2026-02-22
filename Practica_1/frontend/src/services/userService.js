@@ -43,18 +43,27 @@ const userService = {
         throw { error: 'Debes ingresar tu contraseña actual' };
       }
 
-      // Por ahora, simularemos la actualización
-      // Cuando tengas el endpoint en el backend, será algo como:
-      // const response = await API.put(`/usuario/${currentUser.id_usuario}`, userData);
-      
-      // Simulación de actualización exitosa
+      // Preparar FormData para enviar nombre, correo, contraseña y foto
+      const form = new FormData();
+      form.append('correo', currentUser.correo);
+      form.append('password', userData.currentPassword);
+      if (userData.nombre) form.append('nombre', userData.nombre);
+      if (userData.foto) form.append('foto', userData.foto);
+
+      const response = await API.post('/auth/editar-perfil', form, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+
+      // Actualizar nombre localmente si fue cambiado
       if (userData.nombre) {
         localStorage.setItem('userName', userData.nombre);
       }
 
       return {
         success: true,
-        message: 'Perfil actualizado correctamente',
+        message: response.data.mensaje || 'Perfil actualizado correctamente',
         user: {
           ...currentUser,
           nombre: userData.nombre || currentUser.nombre
