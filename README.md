@@ -3,5 +3,5 @@
 # INTEGRANTES
 
 Jens Jeremy Pablo Sosof - 202102771
-Miguel 
-Engel 
+Miguel Adrian Tubac Agustin - 202101927 
+Engel Emilio Coc Raxjal - 202200314
