@@ -135,6 +135,10 @@ La conexión de la base de datos desde DBeaver se realizo utilizando el endpoint
 
 ## 2. Usuarios IAM 
 
+2.1. Usuario IAM utilizado para el manejo del frontend en Bucket S3 - Administrador_202102771
+
+![IAM-Frontend-Bucket S3](img/IAMJENS.png)
+
 ## 3. Servicios utilizados
 
 
@@ -142,6 +146,29 @@ La conexión de la base de datos desde DBeaver se realizo utilizando el endpoint
 
 Esta es la configuración del bucket utilizado para alojar el frontend de la aplicación, el cual se configuró para permitir el acceso público a los archivos estáticos necesarios para la visualización del sitio web.
 ![Bucket Frontend](img/BucketFront.png)
+
+**Politicas para Bucket S3 del Frontend**
+
+![bucket s3 frontend - Politicas](img/PoliticaBucketS3front.png)
+
+``` json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PublicReadGetObject",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::practica1-web-g6/*"
+    }
+  ]
+}
+```
+
+La política habilita acceso público de solo lectura a todos los objetos del bucket, sin conceder permisos de escritura, eliminación ni listado del bucket.
+
+Desde el punto de vista de seguridad, esto convierte al bucket en públicamente accesible para lectura, lo cual es común en escenarios de hosting de contenido estático, pero implica que cualquier usuario puede descargar los archivos si conoce su URL.
 
 **Bucket para las imagenes**
 
