@@ -191,6 +191,7 @@ Se procedió a instalar las dependencias necesarias para cada backend, utilizand
 ![Bucket Frontend](img/10.png)
 
 Esta es la de Node.js
+
 ![Bucket Frontend](img/11.png)
 
 
@@ -200,6 +201,7 @@ Se creó un balanceador de carga en Amazon EC2 para distribuir el tráfico entre
 ![Bucket Frontend](img/12.png)
 
 Se configuro el mapeo de red:
+
 ![Bucket Frontend](img/13.png)
 
 Se configuro los grupos de seguridad para el balanceador de carga, permitiendo el tráfico HTTP y HTTPS desde cualquier origen.
@@ -209,6 +211,7 @@ Se configuro la comprobación de estado para asegurar que el balanceador de carg
 ![Bucket Frontend](img/15.png)
 
 Se finalizo la creación del balanceador de carga, el cual ahora está listo para distribuir las solicitudes entre los servicios backend desplegados en las instancias EC2.
+
 ![Bucket Frontend](img/16.png)
 
 
