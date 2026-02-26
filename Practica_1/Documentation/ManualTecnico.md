@@ -1,106 +1,27 @@
-<style>
-.cover {
-  font-family: "Segoe UI", Roboto, Arial, sans-serif;
-  max-width: 820px;
-  margin: 0 auto;
-  padding: 48px 40px 56px;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.06);
-  text-align: center;
-}
+<p align="center">
+<img src="./img/logo.jpg" width="120">
+</p>
 
-.university {
-  letter-spacing: .06em;
-  font-weight: 800;
-  font-size: 18px;
-}
+# UNIVERSIDAD DE SAN CARLOS DE GUATEMALA  
+## FACULTAD DE INGENIERÍA  
+### ESCUELA DE CIENCIAS Y SISTEMAS  
 
-.faculty, .school {
-  font-weight: 600;
-  margin-top: 4px;
-}
+---
 
-.divider {
-  height: 3px;
-  background: linear-gradient(90deg,#111827 0,#2563eb 40%,#22c55e 100%);
-  border-radius: 3px;
-  margin: 22px auto;
-  width: 80%;
-}
+# MANUAL TÉCNICO  
+## CloudCinema  
 
-.title {
-  font-size: 32px;
-  font-weight: 800;
-  margin-top: 10px;
-  text-transform: uppercase;
-}
+**Curso:** Seminario de Sistemas 1 — “A”  
+**Catedrático:** Ing. Manuel Fernando Lopez  
+**Auxiliar:** Carlos Palacios  
 
-.subtitle {
-  font-size: 18px;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 24px;
-}
+---
 
-.meta-line {
-  font-weight: 600;
-  margin: 6px 0;
-}
+### Integrantes
 
-.team {
-  margin-top: 26px;
-  font-weight: 600;
-  line-height: 1.8;
-}
-
-.logo {
-  width: 92px;
-  height: 92px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid #e5e7eb;
-  margin-bottom: 10px;
-}
-</style>
-
-
-<div class="cover">
-
-<img class="logo" src="./img/logo.jpg">
-
-<div class="university">
-UNIVERSIDAD DE SAN CARLOS DE GUATEMALA
-</div>
-
-<div class="faculty">
-FACULTAD DE INGENIERÍA
-</div>
-
-<div class="school">
-ESCUELA DE CIENCIAS Y SISTEMAS
-</div>
-
-<div class="divider"></div>
-
-<h1 class="title">Manual Técnico</h1>
-<div class="subtitle">CloudCinema</div>
-
-<div class="meta-line">Curso: Seminario de Sistemas 1 — “A”</div>
-<div class="meta-line">Catedrático: Ing. Manuel Fernando Lopez</div>
-<div class="meta-line">Auxiliar: Carlos Palacios</div>
-
-<div class="team">
-Integrantes:<br>
-Jens Jeremy Pablo Sosof — 202102771<br>
-Miguel Adrian Tubac Agustin — 202101927<br>
-Engel Emilio Coc Raxjal — 202200314
-</div>
-
-</div>
-
-<div style="page-break-after: always;"></div>
-
+- Jens Jeremy Pablo Sosof — 202102771  
+- Miguel Adrian Tubac Agustin — 202101927  
+- Engel Emilio Coc Raxjal — 202200314  
 
 
 
@@ -135,9 +56,13 @@ La conexión de la base de datos desde DBeaver se realizo utilizando el endpoint
 
 ## 2. Usuarios IAM 
 
-2.1. Usuario IAM utilizado para el manejo del frontend en Bucket S3 - Administrador_202102771
+- 2.1. Usuario IAM utilizado para el manejo del frontend en Bucket S3 - Administrador_202102771
 
-![IAM-Frontend-Bucket S3](img/IAMJENS.png)
+  ![IAM-Frontend-Bucket S3](img/IAMJENS.png)
+
+- 2.2. Usuario IAM utilizado para el manejo del backend en EC2 y Bucket de Imágenes  Administrador_202101927
+
+  ![IAM-Backend-EC2](img/22.png)
 
 ## 3. Servicios utilizados
 
@@ -174,6 +99,31 @@ Desde el punto de vista de seguridad, esto convierte al bucket en públicamente 
 
 Este bucket se configuró para almacenar las imágenes utilizadas en la aplicación, incluyendo los pósters de las películas y las fotografías de perfil de los usuarios. Se establecieron políticas de acceso adecuadas para garantizar la seguridad y disponibilidad de los archivos.
 ![Bucket Frontend](img/19.png)
+
+Estas son las politicas de acceso para el bucket de imágenes, las cuales permiten el acceso público de solo lectura a los objetos del bucket, asegurando que los archivos multimedia puedan ser accedidos por la aplicación sin comprometer la seguridad del bucket.
+![Bucket Frontend](img/21.png)
+
+``` json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Principal": {
+                "AWS": "*"
+            },
+            "Action": [
+                "s3:GetObject",
+                "s3:ListBucket"
+            ],
+            "Resource": [
+                "arn:aws:s3:::practica1-images-g6",
+                "arn:aws:s3:::practica1-images-g6/*"
+            ]
+        }
+    ]
+}
+```
 
 **Grupo de seguridad para las EC2**
 
