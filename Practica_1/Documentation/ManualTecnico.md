@@ -126,8 +126,12 @@ Como segundo servicio backend, se utilizó Node.js junto con el framework Expres
 Para la persistencia y gestión de archivos multimedia se empleó un bucket de Amazon S3 destinado al almacenamiento de imágenes. En este repositorio se guardan tanto los pósters de las películas como las fotografías de perfil de los usuarios.
 
 **Base de Datos PostgreSQL — RDS**
-La persistencia de datos estructurados se gestionó mediante una base de datos PostgreSQL desplegada en Amazon RDS. Este servicio almacena información relacionada con los usuarios del sistema y sus listas de favoritos.
 
+La persistencia de datos estructurados se gestionó mediante una base de datos PostgreSQL desplegada en Amazon RDS. Este servicio almacena información relacionada con los usuarios del sistema y sus listas de favoritos.
+![Arquitectura](img/17.png)
+
+La conexión de la base de datos desde DBeaver se realizo utilizando el endpoint proporcionado por Amazon RDS, junto con las credenciales de acceso configuradas durante la creación de la instancia. Esto permitió gestionar y consultar la base de datos de manera eficiente desde una interfaz gráfica.
+![Base datos](img/18.png)
 
 ## 2. Usuarios IAM 
 
@@ -136,10 +140,81 @@ La persistencia de datos estructurados se gestionó mediante una base de datos P
 
 **Bucket para el frontend**
 
+Esta es la configuración del bucket utilizado para alojar el frontend de la aplicación, el cual se configuró para permitir el acceso público a los archivos estáticos necesarios para la visualización del sitio web.
 ![Bucket Frontend](img/BucketFront.png)
 
 **Bucket para las imagenes**
 
+Este bucket se configuró para almacenar las imágenes utilizadas en la aplicación, incluyendo los pósters de las películas y las fotografías de perfil de los usuarios. Se establecieron políticas de acceso adecuadas para garantizar la seguridad y disponibilidad de los archivos.
+![Bucket Frontend](img/19.png)
+
+**Grupo de seguridad para las EC2**
+
+Estos fueron los grupos de seguridad utilizados para las instancias EC2, el cual permite el trafico HTTP y HTTPS desde cualquier origen, así como el acceso SSH desde cualquier dirección IP.
+![Bucket Frontend](img/7.png)
+
+
 **EC2 para backend en Node**
 
+Se inicio con la creacion de la instacia EC2
+![Bucket Frontend](img/4.png)
+
+Se ingreso las claves de acceso y el grupo de seguridad
+![Bucket Frontend](img/5.png)
+
+Se finalizo la creacion de la instancia EC2
+![Bucket Frontend](img/6.png)
+
+
+
 **EC2 para backend en Python**
+
+Se inicio con la creacion de la instacia EC2
+![Bucket Frontend](img/1.png)
+
+Se ingreso las claves de acceso y el grupo de seguridad
+![Bucket Frontend](img/2.png)
+
+Se finalizo la creacion de la instancia EC2
+![Bucket Frontend](img/3.png)
+
+
+**Conexión desde Termius**
+
+Para establecer la conexión con las instancias EC2, se utilizó la aplicación Termius, ingresando la dirección IP pública de cada instancia junto con las claves de acceso correspondientes. Esto permitió acceder a los servidores para la configuración y despliegue de los servicios backend.
+![Bucket Frontend](img/8.png)
+
+Aca se copiaron los archivos desde local a las instancias EC2 utilizando SFTP, lo cual facilitó la transferencia de los archivos necesarios para el funcionamiento de los servicios backend.
+![Bucket Frontend](img/9.png)
+
+Se procedió a instalar las dependencias necesarias para cada backend, utilizando los comandos correspondientes para Python y Node.js, asegurando así el correcto funcionamiento de ambos servicios.
+![Bucket Frontend](img/10.png)
+
+Esta es la de Node.js
+![Bucket Frontend](img/11.png)
+
+
+**Creación del Balanceador de Carga**
+
+Se creó un balanceador de carga en Amazon EC2 para distribuir el tráfico entre las instancias que alojan los servicios backend. Esto se configuró para manejar tanto solicitudes GET como POST, mejorando la disponibilidad y escalabilidad del sistema.
+![Bucket Frontend](img/12.png)
+
+Se configuro el mapeo de red:
+![Bucket Frontend](img/13.png)
+
+Se configuro los grupos de seguridad para el balanceador de carga, permitiendo el tráfico HTTP y HTTPS desde cualquier origen.
+![Bucket Frontend](img/14.png)
+
+Se configuro la comprobación de estado para asegurar que el balanceador de carga dirija el tráfico solo a las instancias que estén operativas.
+![Bucket Frontend](img/15.png)
+
+Se finalizo la creación del balanceador de carga, el cual ahora está listo para distribuir las solicitudes entre los servicios backend desplegados en las instancias EC2.
+![Bucket Frontend](img/16.png)
+
+
+## Aplicación web final
+
+A continuación se muestra la aplicación web desplegada, la cual permite a los usuarios interactuar con el sistema para buscar películas, gestionar sus listas de favoritos y visualizar información relevante sobre las películas disponibles.
+![Bucket Frontend](img/20.png)
+
+
