@@ -1,0 +1,10 @@
+
+{
+  "name": "backend-tarea3",
+  "version": "1.0.0",
+  "description": "Azure Function - Tarea 3 Serverless",
+  "main": "src/functions/EstudiantesFunction.js",
+  "dependencies": {
+    "@azure/functions": "^4.0.0"
+  }
+}
