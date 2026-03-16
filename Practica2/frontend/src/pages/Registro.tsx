@@ -1,21 +1,34 @@
 import React, { useState } from 'react';
-import { FaEye, FaEyeSlash, FaTasks, FaCloud, FaImage, FaFileAlt, FaCloudUploadAlt } from 'react-icons/fa';
+import { 
+  FaEye, 
+  FaEyeSlash, 
+  FaTasks, 
+  FaCloud, 
+  FaImage, 
+  FaFileAlt, 
+  FaCloudUploadAlt,
+  FaSpinner
+} from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import MenuPrincipal from '../components/MenuPrincipal';
+import { authApi } from '../services';
+import { useNotification } from '../components/Notification';
 
 const Registro: React.FC = () => {
   const navigate = useNavigate();
+  const { showNotification } = useNotification();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [formData, setFormData] = useState({
     username: '',
     email: '',
     password: '',
-    confirmPassword: '',
-    profileImage: ''
+    confirmPassword: ''
   });
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -29,52 +42,135 @@ const Registro: React.FC = () => {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      // Validar que es una imagen
+      if (!file.type.startsWith('image/')) {
+        showNotification('Por favor, selecciona una imagen válida', 'warning');
+        return;
+      }
+      
+      // Validar tamaño (máximo 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        showNotification('La imagen no debe superar los 5MB', 'warning');
+        return;
+      }
+      
+      setSelectedFile(file);
+      
+      // Crear preview
       const reader = new FileReader();
       reader.onloadend = () => {
         setPreviewImage(reader.result as string);
-        setFormData(prev => ({
-          ...prev,
-          profileImage: reader.result as string
-        }));
       };
       reader.readAsDataURL(file);
     }
   };
 
+  const validateForm = () => {
+    if (!formData.username.trim()) {
+      showNotification('El nombre de usuario es requerido', 'error');
+      return false;
+    }
+    
+    if (formData.username.length < 3) {
+      showNotification('El nombre de usuario debe tener al menos 3 caracteres', 'error');
+      return false;
+    }
+    
+    if (!formData.email.trim()) {
+      showNotification('El correo electrónico es requerido', 'error');
+      return false;
+    }
+    
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      showNotification('Ingresa un correo electrónico válido', 'error');
+      return false;
+    }
+    
+    if (!formData.password) {
+      showNotification('La contraseña es requerida', 'error');
+      return false;
+    }
+    
+    if (formData.password.length < 6) {
+      showNotification('La contraseña debe tener al menos 6 caracteres', 'error');
+      return false;
+    }
+    
+    if (formData.password !== formData.confirmPassword) {
+      showNotification('Las contraseñas no coinciden', 'error');
+      return false;
+    }
+    
+    return true;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (!validateForm()) {
+      return;
+    }
+    
     setIsLoading(true);
     setError(null);
 
-    // Validar que las contraseñas coincidan
-    if (formData.password !== formData.confirmPassword) {
-      setError('Las contraseñas no coinciden');
-      setIsLoading(false);
-      return;
-    }
-
     try {
-      const response = await fetch('/api/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username: formData.username,
-          email: formData.email,
-          password: formData.password,
-        }),
+      // 1. Registrar usuario
+      console.log('Registrando usuario:', {
+        username: formData.username,
+        email: formData.email
+      });
+      
+      const response = await authApi.register({
+        username: formData.username,
+        email: formData.email,
+        password: formData.password,
       });
 
-      if (response.ok) {
-        alert('Registro exitoso - Redirigiendo al login');
-        navigate('/login');
-      } else {
-        const data = await response.json();
-        setError(data.detail || 'Error al registrar usuario');
+      console.log('Respuesta del registro:', response);
+      
+      showNotification(' ¡Registro exitoso!', 'success');
+      
+      // Guardar datos básicos en localStorage
+      if (response.user_id) {
+        localStorage.setItem('userId', response.user_id.toString());
+        localStorage.setItem('username', response.username || formData.username);
       }
+
+      // 2. Si hay imagen seleccionada y tenemos user_id, subirla
+      if (selectedFile && response.user_id) {
+        setUploadingImage(true);
+        try {
+          showNotification('Subiendo foto de perfil...', 'info', 2000);
+          
+          await authApi.uploadProfileImage(
+            response.user_id, 
+            selectedFile, 
+            (progress) => {
+              console.log('Progreso de subida:', progress);
+            }
+          );
+          
+          
+        } catch (uploadError) {
+          console.error('Error subiendo imagen:', uploadError);
+          showNotification('⚠️ Usuario creado pero hubo un error con la foto', 'warning');
+        } finally {
+          setUploadingImage(false);
+        }
+      }
+
+      // 3. Redirigir al login después de 2.5 segundos
+      setTimeout(() => {
+        navigate('/login');
+      }, 2500);
+      
     } catch (error) {
-      setError('Error de conexión. Por favor, intenta nuevamente.');
+      console.error('Error en registro:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Error al registrar usuario';
+      setError(errorMessage);
+      showNotification(errorMessage, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -84,6 +180,8 @@ const Registro: React.FC = () => {
     navigate('/login');
   };
 
+  const isFormDisabled = isLoading || uploadingImage;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-black via-blue-950 to-black">
       <MenuPrincipal />
@@ -91,10 +189,8 @@ const Registro: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-12 relative overflow-hidden">
         {/* Columna izquierda - Formulario */}
         <div className="col-span-1 md:col-span-5 bg-gradient-to-br from-blue-900 via-blue-800 to-blue-950 text-white p-8 md:p-12 relative">
-          {/* DEGRADADO MUY NOTORIO hacia la derecha */}
+          {/* DEGRADADOS */}
           <div className="absolute top-0 right-0 bottom-0 w-32 md:w-48 bg-gradient-to-l from-blue-900 via-blue-900/80 to-transparent z-10"></div>
-
-          {/* Segundo degradado interno para más efecto */}
           <div className="absolute top-0 right-0 bottom-0 w-64 md:w-96 bg-gradient-to-l from-blue-900/60 via-blue-900/20 to-transparent z-5 blur-sm"></div>
 
           <div className="h-full flex flex-col justify-center max-w-md mx-auto relative z-20">
@@ -104,7 +200,7 @@ const Registro: React.FC = () => {
                 <div className="relative w-14 h-14 bg-white rounded-xl flex items-center justify-center shadow-lg">
                   <FaTasks className="w-6 h-6 text-blue-700 absolute -top-1 -left-1" />
                   <FaCloud className="w-6 h-6 text-blue-700 absolute bottom-0 right-0" />
-                  <div className="w-8 h-8"></div> {/* Espaciador */}
+                  <div className="w-8 h-8"></div>
                 </div>
                 <div>
                   <h1 className="text-2xl font-bold">TaskFlow + CloudDrive</h1>
@@ -132,34 +228,53 @@ const Registro: React.FC = () => {
             <form className="space-y-6" onSubmit={handleSubmit}>
               {/* Campo Imagen de Perfil */}
               <div className="flex flex-col items-center mb-4">
-                <div className="mb-3">
+                <div className="mb-3 relative">
                   {previewImage ? (
                     <img 
                       src={previewImage} 
                       alt="Preview" 
-                      className="h-20 w-20 rounded-full object-cover border-3 border-white shadow-lg"
+                      className="h-28 w-28 rounded-full object-cover border-4 border-white shadow-lg"
                     />
                   ) : (
-                    <div className="h-20 w-20 rounded-full bg-blue-800/60 flex items-center justify-center border-3 border-white/50">
-                      <FaCloudUploadAlt className="h-8 w-8 text-blue-300" />
+                    <div className="h-28 w-28 rounded-full bg-blue-800/60 flex items-center justify-center border-4 border-white/50">
+                      <FaCloudUploadAlt className="h-12 w-12 text-blue-300" />
+                    </div>
+                  )}
+                  {uploadingImage && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full">
+                      <FaSpinner className="w-8 h-8 text-white animate-spin" />
                     </div>
                   )}
                 </div>
+                
                 <label className="cursor-pointer bg-white/10 hover:bg-white/20 text-white py-2 px-4 rounded-lg text-sm font-medium transition duration-150 border border-white/30">
-                  <span>Subir foto de perfil</span>
+                  <span>
+                    {selectedFile ? 'Cambiar foto' : 'Subir foto de perfil'}
+                  </span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/jpg,image/gif,image/webp"
                     onChange={handleImageChange}
                     className="hidden"
+                    disabled={isFormDisabled}
                   />
                 </label>
+                
+                {selectedFile && (
+                  <p className="text-xs text-blue-300 mt-2 truncate max-w-[200px]">
+                    {selectedFile.name}
+                  </p>
+                )}
+                
+                <p className="text-xs text-blue-300/60 mt-1">
+                    Formatos: JPG, PNG, GIF, WEBP (Max. 5MB)
+                </p>
               </div>
 
               {/* Campo Usuario */}
               <div>
                 <label className="block text-sm font-medium mb-2 text-blue-100">
-                  Nombre de usuario
+                  Nombre de usuario <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -173,17 +288,22 @@ const Registro: React.FC = () => {
                     value={formData.username}
                     onChange={handleInputChange}
                     required
+                    minLength={3}
+                    maxLength={50}
                     className="w-full bg-blue-800/40 border-2 border-blue-700/60 py-3 pl-10 pr-4 rounded-xl focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 outline-none transition placeholder-blue-300/60 shadow-inner text-white"
                     placeholder="usuario_ejemplo"
-                    disabled={isLoading}
+                    disabled={isFormDisabled}
                   />
                 </div>
+                <p className="text-xs text-blue-300/60 mt-1">
+                  Mínimo 3 caracteres
+                </p>
               </div>
 
               {/* Campo Email */}
               <div>
                 <label className="block text-sm font-medium mb-2 text-blue-100">
-                  Correo electrónico
+                  Correo electrónico <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -199,7 +319,7 @@ const Registro: React.FC = () => {
                     required
                     className="w-full bg-blue-800/40 border-2 border-blue-700/60 py-3 pl-10 pr-4 rounded-xl focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 outline-none transition placeholder-blue-300/60 shadow-inner text-white"
                     placeholder="tucorreo@ejemplo.com"
-                    disabled={isLoading}
+                    disabled={isFormDisabled}
                   />
                 </div>
               </div>
@@ -207,7 +327,7 @@ const Registro: React.FC = () => {
               {/* Campo Contraseña */}
               <div>
                 <label className="block text-sm font-medium mb-2 text-blue-100">
-                  Contraseña
+                  Contraseña <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -224,23 +344,26 @@ const Registro: React.FC = () => {
                     minLength={6}
                     className="w-full bg-blue-800/40 border-2 border-blue-700/60 py-3 pl-10 pr-12 rounded-xl focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 outline-none transition placeholder-blue-300/60 shadow-inner text-white"
                     placeholder="••••••••"
-                    disabled={isLoading}
+                    disabled={isFormDisabled}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-0 pr-3 flex items-center text-blue-300 hover:text-white transition"
-                    disabled={isLoading}
+                    disabled={isFormDisabled}
                   >
                     {showPassword ? <FaEyeSlash className="h-5 w-5" /> : <FaEye className="h-5 w-5" />}
                   </button>
                 </div>
+                <p className="text-xs text-blue-300/60 mt-1">
+                  Mínimo 6 caracteres
+                </p>
               </div>
 
               {/* Campo Confirmar Contraseña */}
               <div>
                 <label className="block text-sm font-medium mb-2 text-blue-100">
-                  Confirmar contraseña
+                  Confirmar contraseña <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -257,13 +380,13 @@ const Registro: React.FC = () => {
                     minLength={6}
                     className="w-full bg-blue-800/40 border-2 border-blue-700/60 py-3 pl-10 pr-12 rounded-xl focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 outline-none transition placeholder-blue-300/60 shadow-inner text-white"
                     placeholder="••••••••"
-                    disabled={isLoading}
+                    disabled={isFormDisabled}
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="absolute inset-y-0 right-0 pr-3 flex items-center text-blue-300 hover:text-white transition"
-                    disabled={isLoading}
+                    disabled={isFormDisabled}
                   >
                     {showConfirmPassword ? <FaEyeSlash className="h-5 w-5" /> : <FaEye className="h-5 w-5" />}
                   </button>
@@ -273,13 +396,13 @@ const Registro: React.FC = () => {
               {/* Botón de Registro */}
               <button
                 type="submit"
-                disabled={isLoading}
+                disabled={isFormDisabled}
                 className="w-full py-3 bg-white text-blue-900 hover:bg-blue-100 font-bold rounded-xl transition duration-300 shadow-lg hover:shadow-2xl disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center transform hover:-translate-y-0.5 active:translate-y-0 mt-8"
               >
-                {isLoading ? (
+                {isLoading || uploadingImage ? (
                   <>
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-900 mr-3"></div>
-                    Registrando...
+                    <FaSpinner className="animate-spin h-5 w-5 mr-3 text-blue-900" />
+                    {uploadingImage ? 'Subiendo foto...' : 'Registrando...'}
                   </>
                 ) : (
                   'REGISTRARSE'
@@ -295,7 +418,7 @@ const Registro: React.FC = () => {
                   type="button"
                   onClick={handleLoginClick}
                   className="font-bold text-white hover:text-blue-100 underline transition hover:scale-105 inline-block"
-                  disabled={isLoading}
+                  disabled={isFormDisabled}
                 >
                   Inicia sesión aquí
                 </button>
@@ -306,10 +429,8 @@ const Registro: React.FC = () => {
 
         {/* Columna derecha - Imagen */}
         <div className="col-span-1 md:col-span-7 relative min-h-[400px] md:min-h-[calc(100vh-80px)]">
-          {/* Degradado desde la izquierda */}
+          {/* Degradados */}
           <div className="absolute top-0 left-0 bottom-0 w-32 md:w-48 bg-gradient-to-r from-blue-900/90 via-blue-900/70 to-transparent z-10"></div>
-
-          {/* Segundo degradado */}
           <div className="absolute top-0 left-0 bottom-0 w-64 md:w-96 bg-gradient-to-r from-blue-900/60 via-blue-900/30 to-transparent z-5 blur-sm"></div>
 
           {/* Imagen de fondo */}

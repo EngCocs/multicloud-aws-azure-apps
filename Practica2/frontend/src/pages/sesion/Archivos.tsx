@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   FaCloud, 
   FaImage, 
   FaFileAlt, 
-  FaUpload, 
   FaTrash, 
   FaEye,
-  FaFileImage,
   FaFilePdf,
   FaFileWord,
   FaFileExcel,
@@ -14,141 +12,209 @@ import {
   FaFileArchive,
   FaFileCode,
   FaFile,
-  FaTimes
+  FaTimes,
+  FaUpload,
+  FaSpinner
 } from 'react-icons/fa';
 import MenuSesion from '../../components/sesion/MenuSesion';
+import { filesApi, FileMetadata } from '../../services';
+import { useNotification } from '../../components/Notification';
 
-interface Archivo {
+interface ArchivoUI {
   id: string;
+  fileId: number;
   nombre: string;
   tipo: string;
   tamaño: string;
   fechaSubida: string;
   url: string;
-  contenido?: string; // Para archivos de texto
+  contenido?: string;
   tipoArchivo: 'imagen' | 'texto' | 'otro';
 }
 
 const Archivos: React.FC = () => {
-  const [archivos, setArchivos] = useState<Archivo[]>([
-    {
-      id: '1',
-      nombre: 'Diagrama arquitectura AWS.png',
-      tipo: 'image/png',
-      tamaño: '2.4 MB',
-      fechaSubida: '2024-03-15',
-      url: 'https://images.unsplash.com/photo-1667372393119-3d4c48d07fc9?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-      tipoArchivo: 'imagen'
-    },
-    {
-      id: '2',
-      nombre: 'configuracion_ec2.txt',
-      tipo: 'text/plain',
-      tamaño: '1.2 KB',
-      fechaSubida: '2024-03-16',
-      url: '#',
-      contenido: '# Configuración de Instancia EC2\n\n## Pasos realizados:\n1. Crear instancia t2.micro\n2. Configurar grupo de seguridad (puertos 22, 80, 3000)\n3. Asignar IP elástica\n4. Instalar Node.js y npm\n5. Clonar repositorio del backend\n6. Configurar variables de entorno\n7. Iniciar servidor con PM2',
-      tipoArchivo: 'texto'
-    },
-    {
-      id: '3',
-      nombre: 'manual_despliegue_azure.txt',
-      tipo: 'text/plain',
-      tamaño: '3.5 KB',
-      fechaSubida: '2024-03-17',
-      url: '#',
-      contenido: '# Manual de Despliegue en Azure\n\n## Requisitos previos\n- Cuenta de Azure con suscripción activa\n- Azure CLI instalado\n- Python 3.9+\n\n## Pasos\n1. Crear grupo de recursos\n2. Crear máquina virtual (Ubuntu 20.04)\n3. Configurar NSG (puertos: 22, 80, 5000)\n4. Conectar por SSH\n5. Instalar Python y dependencias\n6. Configurar entorno virtual\n7. Desplegar aplicación Flask',
-      tipoArchivo: 'texto'
-    },
-    {
-      id: '4',
-      nombre: 'logo_proyecto.jpg',
-      tipo: 'image/jpeg',
-      tamaño: '156 KB',
-      fechaSubida: '2024-03-18',
-      url: 'https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-      tipoArchivo: 'imagen'
-    }
-  ]);
-
+  const [archivos, setArchivos] = useState<ArchivoUI[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingContent, setLoadingContent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<Archivo | null>(null);
+  const [selectedFile, setSelectedFile] = useState<ArchivoUI | null>(null);
   const [uploadType, setUploadType] = useState<'imagen' | 'texto'>('imagen');
   const [filePreview, setFilePreview] = useState<string | null>(null);
-  const [fileContent, setFileContent] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState<string>('');
 
-  // Estadísticas
-  const totalArchivos = archivos.length;
-  const totalImagenes = archivos.filter(a => a.tipoArchivo === 'imagen').length;
-  const totalTextos = archivos.filter(a => a.tipoArchivo === 'texto').length;
+  // Usar el hook de notificaciones
+  const { showNotification } = useNotification();
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Obtener userId del localStorage
+  const userId = localStorage.getItem('userId');
+
+  // Cargar archivos al montar el componente
+  useEffect(() => {
+    if (userId) {
+      cargarArchivos();
+    } else {
+      showNotification('No hay usuario autenticado', 'error');
+    }
+  }, [userId]);
+
+  const cargarArchivos = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await filesApi.listByUser(parseInt(userId!));
+      
+      // Convertir los archivos del backend al formato de la UI
+      const archivosUI: ArchivoUI[] = data.map((file) => {
+        // Determinar el tipo de archivo para la UI
+        let tipoArchivo: 'imagen' | 'texto' | 'otro' = 'otro';
+        if (file.tipo_archivo.startsWith('image/')) {
+          tipoArchivo = 'imagen';
+        } else if (file.tipo_archivo === 'text/plain') {
+          tipoArchivo = 'texto';
+        }
+
+        // Calcular tamaño en formato legible (simulado por ahora)
+        const tamaño = Math.floor(Math.random() * 1000) + 500 + ' KB';
+
+        return {
+          id: file.id.toString(),
+          fileId: file.id,
+          nombre: file.nombre_archivo,
+          tipo: file.tipo_archivo,
+          tamaño,
+          fechaSubida: file.fecha_carga ? new Date(file.fecha_carga).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+          url: file.url || `http://localhost:8000/${file.ruta_archivo}`,
+          tipoArchivo
+        };
+      });
+      
+      setArchivos(archivosUI);
+    } catch (err) {
+      console.error('Error cargando archivos:', err);
+      setError('Error al cargar los archivos');
+      showNotification('Error al cargar los archivos', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    
-    if (uploadType === 'imagen' && file.type.startsWith('image/')) {
+    setSelectedFileName(file.name);
+
+    // Validar tipo de archivo
+    if (uploadType === 'imagen' && !file.type.startsWith('image/')) {
+      showNotification('Por favor, selecciona una imagen válida', 'warning');
+      return;
+    }
+    if (uploadType === 'texto' && file.type !== 'text/plain') {
+      showNotification('Por favor, selecciona un archivo de texto válido (.txt)', 'warning');
+      return;
+    }
+
+    // Crear preview para imágenes
+    if (uploadType === 'imagen') {
+      const reader = new FileReader();
       reader.onloadend = () => {
         setFilePreview(reader.result as string);
-        
-        // Crear nuevo archivo de imagen
-        const nuevoArchivo: Archivo = {
-          id: Date.now().toString(),
-          nombre: file.name,
-          tipo: file.type,
-          tamaño: (file.size / 1024).toFixed(2) + ' KB',
-          fechaSubida: new Date().toISOString().split('T')[0],
-          url: reader.result as string,
-          tipoArchivo: 'imagen'
-        };
-        
-        setArchivos([nuevoArchivo, ...archivos]);
-        setShowUploadModal(false);
-        setFilePreview(null);
       };
       reader.readAsDataURL(file);
-    } 
-    else if (uploadType === 'texto' && file.type === 'text/plain') {
-      reader.onloadend = () => {
-        const content = reader.result as string;
+    }
+
+    // Subir el archivo
+    handleFileUpload(file);
+  };
+
+  const handleFileUpload = async (file: File) => {
+    if (!userId) return;
+
+    setUploading(true);
+    setUploadProgress(0);
+
+    try {
+      // Subir archivo al backend
+      const response = await filesApi.upload(
+        parseInt(userId), 
+        file, 
+        (progress) => setUploadProgress(progress)
+      );
+
+      console.log('Archivo subido:', response);
+
+      // Recargar la lista de archivos
+      await cargarArchivos();
+
+      // Cerrar modal y limpiar
+      setShowUploadModal(false);
+      setFilePreview(null);
+      setSelectedFileName('');
+      
+      showNotification('    Archivo subido exitosamente', 'success');
+    } catch (err) {
+      console.error('Error subiendo archivo:', err);
+      showNotification('    Error al subir el archivo', 'error');
+    } finally {
+      setUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleDeleteFile = async (id: string, fileId: number) => {
+    if (window.confirm('¿Estás seguro de que deseas eliminar este archivo?')) {
+      try {
+        await filesApi.delete(fileId);
+        setArchivos(archivos.filter(a => a.id !== id));
+        showNotification('    Archivo eliminado exitosamente', 'success');
+      } catch (err) {
+        console.error('Error eliminando archivo:', err);
+        showNotification('    Error al eliminar el archivo', 'error');
+      }
+    }
+  };
+
+  const handleViewFile = async (archivo: ArchivoUI) => {
+    // Para imágenes, mostrar directamente
+    if (archivo.tipoArchivo === 'imagen') {
+      setSelectedFile(archivo);
+      setShowViewModal(true);
+      return;
+    }
+    
+    // Para archivos de texto, obtener el contenido del backend
+    if (archivo.tipoArchivo === 'texto') {
+      try {
+        setLoadingContent(true);
+        const contentData = await filesApi.getContent(archivo.fileId);
         
-        // Crear nuevo archivo de texto
-        const nuevoArchivo: Archivo = {
-          id: Date.now().toString(),
-          nombre: file.name,
-          tipo: file.type,
-          tamaño: (file.size / 1024).toFixed(2) + ' KB',
-          fechaSubida: new Date().toISOString().split('T')[0],
-          url: '#',
-          contenido: content,
-          tipoArchivo: 'texto'
+        // Actualizar el archivo seleccionado con el contenido
+        const archivoConContenido: ArchivoUI = {
+          ...archivo,
+          contenido: contentData.contenido
         };
         
-        setArchivos([nuevoArchivo, ...archivos]);
-        setShowUploadModal(false);
-        setFileContent('');
-      };
-      reader.readAsText(file);
+        setSelectedFile(archivoConContenido);
+        setShowViewModal(true);
+      } catch (err) {
+        console.error('Error obteniendo contenido del archivo:', err);
+        showNotification('Error al leer el archivo de texto', 'error');
+      } finally {
+        setLoadingContent(false);
+      }
     } else {
-      alert(`Por favor, selecciona un archivo de tipo ${uploadType === 'imagen' ? 'imagen' : 'texto'} válido.`);
+      // Para otros tipos de archivo
+      setSelectedFile(archivo);
+      setShowViewModal(true);
     }
-  };
-
-  const handleDeleteFile = (id: string) => {
-    if (window.confirm('¿Estás seguro de que deseas eliminar este archivo?')) {
-      setArchivos(archivos.filter(a => a.id !== id));
-    }
-  };
-
-  const handleViewFile = (archivo: Archivo) => {
-    setSelectedFile(archivo);
-    setShowViewModal(true);
   };
 
   // Función para obtener el ícono según el tipo de archivo
-  const getFileIcon = (archivo: Archivo) => {
+  const getFileIcon = (archivo: ArchivoUI) => {
     if (archivo.tipoArchivo === 'imagen') {
       return <FaImage className="w-8 h-8 text-blue-400" />;
     } else if (archivo.tipoArchivo === 'texto') {
@@ -163,6 +229,31 @@ const Archivos: React.FC = () => {
       return <FaFile className="w-8 h-8 text-gray-400" />;
     }
   };
+
+  // Función para formatear fecha
+  const formatDate = (dateStr: string) => {
+    return new Date(dateStr).toLocaleDateString('es-ES', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    });
+  };
+
+  // Estadísticas
+  const totalArchivos = archivos.length;
+  const totalImagenes = archivos.filter(a => a.tipoArchivo === 'imagen').length;
+  const totalTextos = archivos.filter(a => a.tipoArchivo === 'texto').length;
+
+  if (!userId) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-gray-900 flex items-center justify-center">
+        <div className="text-center text-white">
+          <h2 className="text-2xl font-bold mb-4">Error de autenticación</h2>
+          <p>No hay usuario autenticado. Por favor, inicia sesión.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-gray-900">
@@ -183,6 +274,8 @@ const Archivos: React.FC = () => {
               onClick={() => {
                 setUploadType('imagen');
                 setShowUploadModal(true);
+                setFilePreview(null);
+                setSelectedFileName('');
               }}
               className="flex items-center space-x-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white px-6 py-3 rounded-lg transition transform hover:scale-105"
             >
@@ -193,6 +286,8 @@ const Archivos: React.FC = () => {
               onClick={() => {
                 setUploadType('texto');
                 setShowUploadModal(true);
+                setFilePreview(null);
+                setSelectedFileName('');
               }}
               className="flex items-center space-x-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-lg transition transform hover:scale-105"
             >
@@ -243,18 +338,43 @@ const Archivos: React.FC = () => {
 
         {/* Lista de archivos */}
         <div className="bg-white/5 backdrop-blur-sm rounded-xl border border-purple-500/20 overflow-hidden">
-          {archivos.length === 0 ? (
+          {loading ? (
+            <div className="text-center py-16">
+              <FaSpinner className="w-12 h-12 text-purple-400 mx-auto mb-4 animate-spin" />
+              <p className="text-gray-400">Cargando archivos...</p>
+            </div>
+          ) : error ? (
+            <div className="text-center py-16">
+              <p className="text-red-400 mb-4">{error}</p>
+              <button 
+                onClick={cargarArchivos}
+                className="px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition"
+              >
+                Reintentar
+              </button>
+            </div>
+          ) : archivos.length === 0 ? (
             <div className="text-center py-16">
               <FaCloud className="w-16 h-16 text-gray-600 mx-auto mb-4" />
               <h3 className="text-xl text-white mb-2">No hay archivos</h3>
               <p className="text-gray-400">Comienza subiendo tu primer archivo</p>
+              <button
+                onClick={() => {
+                  setUploadType('imagen');
+                  setShowUploadModal(true);
+                }}
+                className="mt-6 px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 transition transform hover:scale-105"
+              >
+                <FaUpload className="inline mr-2" />
+                Subir primer archivo
+              </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-6">
               {archivos.map((archivo) => (
                 <div
                   key={archivo.id}
-                  className="bg-white/5 hover:bg-white/10 rounded-lg p-4 border border-purple-500/20 transition group"
+                  className="bg-white/5 hover:bg-white/10 rounded-lg p-4 border border-purple-500/20 transition-all duration-300 group"
                 >
                   <div className="flex items-start space-x-4">
                     <div className="flex-shrink-0">
@@ -268,14 +388,14 @@ const Archivos: React.FC = () => {
                       <div className="flex items-center space-x-2 text-xs text-gray-400 mt-1">
                         <span>{archivo.tamaño}</span>
                         <span>•</span>
-                        <span>{new Date(archivo.fechaSubida).toLocaleDateString('es-ES')}</span>
+                        <span>{formatDate(archivo.fechaSubida)}</span>
                       </div>
                       <p className="text-xs text-gray-500 mt-1">
                         {archivo.tipo.split('/')[1]?.toUpperCase() || archivo.tipo}
                       </p>
                     </div>
 
-                    <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition">
+                    <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                       <button
                         onClick={() => handleViewFile(archivo)}
                         className="p-2 text-gray-400 hover:text-blue-400 transition rounded-lg hover:bg-blue-500/10"
@@ -284,7 +404,7 @@ const Archivos: React.FC = () => {
                         <FaEye className="w-4 h-4" />
                       </button>
                       <button
-                        onClick={() => handleDeleteFile(archivo.id)}
+                        onClick={() => handleDeleteFile(archivo.id, archivo.fileId)}
                         className="p-2 text-gray-400 hover:text-red-400 transition rounded-lg hover:bg-red-500/10"
                         title="Eliminar archivo"
                       >
@@ -294,12 +414,19 @@ const Archivos: React.FC = () => {
                   </div>
 
                   {/* Preview para imágenes */}
-                  {archivo.tipoArchivo === 'imagen' && (
-                    <div className="mt-3 rounded-lg overflow-hidden h-32 bg-black/20">
+                  {archivo.tipoArchivo === 'imagen' && archivo.url && (
+                    <div 
+                      className="mt-3 rounded-lg overflow-hidden h-32 bg-black/20 cursor-pointer"
+                      onClick={() => handleViewFile(archivo)}
+                    >
                       <img
                         src={archivo.url}
                         alt={archivo.nombre}
-                        className="w-full h-full object-cover hover:scale-110 transition duration-300"
+                        className="w-full h-full object-cover hover:scale-110 transition-transform duration-300"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.src = 'https://via.placeholder.com/400x200?text=Error+cargando+imagen';
+                        }}
                       />
                     </div>
                   )}
@@ -312,7 +439,7 @@ const Archivos: React.FC = () => {
 
       {/* Modal para subir archivos */}
       {showUploadModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl max-w-md w-full p-6 border border-purple-500/30 shadow-2xl">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-xl font-bold text-white">
@@ -322,63 +449,82 @@ const Archivos: React.FC = () => {
                 onClick={() => {
                   setShowUploadModal(false);
                   setFilePreview(null);
-                  setFileContent('');
+                  setSelectedFileName('');
+                  setUploadProgress(0);
+                  setUploading(false);
                 }}
                 className="text-gray-400 hover:text-white transition"
+                disabled={uploading}
               >
                 <FaTimes className="w-6 h-6" />
               </button>
             </div>
 
             <div className="space-y-4">
-              {uploadType === 'imagen' ? (
-                <>
-                  <div className="border-2 border-dashed border-purple-500/30 rounded-lg p-8 text-center">
-                    {filePreview ? (
-                      <img src={filePreview} alt="Preview" className="max-h-48 mx-auto rounded-lg" />
-                    ) : (
-                      <FaImage className="w-16 h-16 text-gray-500 mx-auto mb-4" />
-                    )}
-                    <label className="cursor-pointer bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white px-6 py-3 rounded-lg inline-block transition">
-                      <span>Seleccionar imagen</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileUpload}
-                        className="hidden"
-                      />
-                    </label>
+              {uploading ? (
+                <div className="text-center py-8">
+                  <FaSpinner className="w-12 h-12 text-purple-400 mx-auto mb-4 animate-spin" />
+                  <p className="text-white mb-2">Subiendo archivo...</p>
+                  <div className="w-full bg-gray-700 rounded-full h-2.5 mb-2">
+                    <div 
+                      className="bg-gradient-to-r from-purple-600 to-pink-600 h-2.5 rounded-full transition-all duration-300"
+                      style={{ width: `${uploadProgress}%` }}
+                    ></div>
                   </div>
-                </>
+                  <p className="text-gray-400 text-sm">{uploadProgress.toFixed(0)}% completado</p>
+                </div>
               ) : (
                 <>
                   <div className="border-2 border-dashed border-purple-500/30 rounded-lg p-8 text-center">
-                    <FaFileAlt className="w-16 h-16 text-gray-500 mx-auto mb-4" />
-                    <label className="cursor-pointer bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-lg inline-block transition">
-                      <span>Seleccionar archivo .txt</span>
+                    {filePreview ? (
+                      <div className="space-y-4">
+                        <img 
+                          src={filePreview} 
+                          alt="Preview" 
+                          className="max-h-48 mx-auto rounded-lg shadow-lg" 
+                        />
+                        <p className="text-sm text-gray-300">{selectedFileName}</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {uploadType === 'imagen' ? (
+                          <FaImage className="w-16 h-16 text-gray-500 mx-auto" />
+                        ) : (
+                          <FaFileAlt className="w-16 h-16 text-gray-500 mx-auto" />
+                        )}
+                        <p className="text-gray-400">
+                          {uploadType === 'imagen' 
+                            ? 'Arrastra o selecciona una imagen' 
+                            : 'Arrastra o selecciona un archivo .txt'}
+                        </p>
+                      </div>
+                    )}
+                    
+                    <label className="mt-4 cursor-pointer bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-6 py-3 rounded-lg inline-block transition transform hover:scale-105">
+                      <span>{filePreview ? 'Cambiar archivo' : 'Seleccionar archivo'}</span>
                       <input
                         type="file"
-                        accept=".txt,text/plain"
-                        onChange={handleFileUpload}
+                        accept={uploadType === 'imagen' ? "image/*" : ".txt,text/plain"}
+                        onChange={handleFileSelect}
                         className="hidden"
                       />
                     </label>
                   </div>
+
+                  <div className="flex space-x-3 pt-4">
+                    <button
+                      onClick={() => {
+                        setShowUploadModal(false);
+                        setFilePreview(null);
+                        setSelectedFileName('');
+                      }}
+                      className="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
                 </>
               )}
-
-              <div className="flex space-x-3 pt-4">
-                <button
-                  onClick={() => {
-                    setShowUploadModal(false);
-                    setFilePreview(null);
-                    setFileContent('');
-                  }}
-                  className="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition"
-                >
-                  Cancelar
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -386,12 +532,17 @@ const Archivos: React.FC = () => {
 
       {/* Modal para visualizar archivos */}
       {showViewModal && selectedFile && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl max-w-3xl w-full p-6 border border-purple-500/30 shadow-2xl">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl max-w-4xl w-full p-6 border border-purple-500/30 shadow-2xl">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold text-white truncate max-w-md">
-                {selectedFile.nombre}
-              </h3>
+              <div>
+                <h3 className="text-xl font-bold text-white truncate max-w-md">
+                  {selectedFile.nombre}
+                </h3>
+                <p className="text-sm text-gray-400 mt-1">
+                  Subido el {formatDate(selectedFile.fechaSubida)} • {selectedFile.tamaño}
+                </p>
+              </div>
               <button
                 onClick={() => setShowViewModal(false)}
                 className="text-gray-400 hover:text-white transition"
@@ -400,17 +551,40 @@ const Archivos: React.FC = () => {
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-auto">
+            <div className="max-h-[60vh] overflow-auto bg-gray-900/50 rounded-lg p-4">
               {selectedFile.tipoArchivo === 'imagen' ? (
                 <img
                   src={selectedFile.url}
                   alt={selectedFile.nombre}
                   className="w-full h-auto rounded-lg"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    target.src = 'https://via.placeholder.com/800x600?text=Error+cargando+imagen';
+                  }}
                 />
+              ) : selectedFile.tipoArchivo === 'texto' ? (
+                loadingContent ? (
+                  <div className="text-center py-8">
+                    <FaSpinner className="w-8 h-8 text-purple-400 mx-auto mb-4 animate-spin" />
+                    <p className="text-gray-400">Cargando contenido...</p>
+                  </div>
+                ) : (
+                  <div className="font-mono text-sm">
+                    {selectedFile.contenido ? (
+                      <pre className="text-gray-300 whitespace-pre-wrap break-words p-4 bg-gray-950/50 rounded-lg border border-gray-700">
+                        {selectedFile.contenido}
+                      </pre>
+                    ) : (
+                      <div className="text-center py-8 text-gray-400">
+                        El archivo está vacío
+                      </div>
+                    )}
+                  </div>
+                )
               ) : (
-                <pre className="bg-gray-900/50 p-4 rounded-lg text-gray-300 font-mono text-sm whitespace-pre-wrap">
-                  {selectedFile.contenido || 'Sin contenido disponible'}
-                </pre>
+                <div className="text-center py-8 text-gray-400">
+                  Vista previa no disponible para este tipo de archivo
+                </div>
               )}
             </div>
 

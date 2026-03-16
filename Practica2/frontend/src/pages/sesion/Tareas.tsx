@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   FaTasks, 
   FaPlus, 
@@ -11,8 +11,9 @@ import {
   FaClock
 } from 'react-icons/fa';
 import MenuSesion from '../../components/sesion/MenuSesion';
+import { tasksApi, Task } from '../../services';
 
-interface Tarea {
+interface TareaUI {
   id: string;
   titulo: string;
   descripcion: string;
@@ -21,38 +22,51 @@ interface Tarea {
 }
 
 const Tareas: React.FC = () => {
-  const [tareas, setTareas] = useState<Tarea[]>([
-    {
-      id: '1',
-      titulo: 'Configurar instancia EC2',
-      descripcion: 'Crear y configurar instancia EC2 para backend de Node.js',
-      fechaCreacion: '2024-03-15',
-      completada: true
-    },
-    {
-      id: '2',
-      titulo: 'Configurar Azure VM',
-      descripcion: 'Crear máquina virtual en Azure para backend de Python',
-      fechaCreacion: '2024-03-16',
-      completada: false
-    },
-    {
-      id: '3',
-      titulo: 'Implementar funciones serverless',
-      descripcion: 'Crear funciones Lambda y Azure Functions para carga de archivos',
-      fechaCreacion: '2024-03-17',
-      completada: false
-    }
-  ]);
-
+  const [tareas, setTareas] = useState<TareaUI[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [modalMode, setModalMode] = useState<'crear' | 'editar'>('crear');
-  const [currentTarea, setCurrentTarea] = useState<Tarea | null>(null);
+  const [currentTarea, setCurrentTarea] = useState<TareaUI | null>(null);
   const [formData, setFormData] = useState({
     titulo: '',
     descripcion: '',
     fechaCreacion: new Date().toISOString().split('T')[0]
   });
+
+  // Obtener userId del localStorage
+  const userId = localStorage.getItem('userId');
+
+  // Cargar tareas al montar el componente
+  useEffect(() => {
+    if (userId) {
+      cargarTareas();
+    }
+  }, [userId]);
+
+  const cargarTareas = async () => {
+    try {
+      setLoading(true);
+      const data = await tasksApi.listByUser(parseInt(userId!));
+      
+      // Convertir las tareas del backend al formato de la UI
+      const tareasUI: TareaUI[] = data.map(task => ({
+        id: task.id.toString(),
+        titulo: task.titulo,
+        descripcion: task.descripcion,
+        fechaCreacion: task.fecha_creacion ? new Date(task.fecha_creacion).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+        completada: task.completada
+      }));
+      
+      setTareas(tareasUI);
+      setError(null);
+    } catch (err) {
+      console.error('Error cargando tareas:', err);
+      setError('Error al cargar las tareas');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Obtener fecha actual en formato YYYY-MM-DD
   const getFechaActual = () => {
@@ -77,7 +91,7 @@ const Tareas: React.FC = () => {
     setShowModal(true);
   };
 
-  const abrirModalEditar = (tarea: Tarea) => {
+  const abrirModalEditar = (tarea: TareaUI) => {
     setModalMode('editar');
     setCurrentTarea(tarea);
     setFormData({
@@ -93,54 +107,99 @@ const Tareas: React.FC = () => {
     setCurrentTarea(null);
   };
 
-  const guardarTarea = () => {
+  const guardarTarea = async () => {
     if (!formData.titulo.trim() || !formData.descripcion.trim()) {
       alert('Por favor completa todos los campos');
       return;
     }
 
-    if (modalMode === 'crear') {
-      // Crear nueva tarea
-      const nuevaTarea: Tarea = {
-        id: Date.now().toString(),
-        titulo: formData.titulo,
-        descripcion: formData.descripcion,
-        fechaCreacion: formData.fechaCreacion,
-        completada: false
-      };
-      setTareas([...tareas, nuevaTarea]);
-    } else {
-      // Editar tarea existente
-      if (currentTarea) {
-        const tareasActualizadas = tareas.map(t => 
-          t.id === currentTarea.id 
-            ? { ...t, titulo: formData.titulo, descripcion: formData.descripcion, fechaCreacion: formData.fechaCreacion }
-            : t
-        );
-        setTareas(tareasActualizadas);
+    try {
+      if (modalMode === 'crear') {
+        // Crear nueva tarea en el backend
+        const nuevaTarea = await tasksApi.create({
+          usuario_id: parseInt(userId!),
+          titulo: formData.titulo,
+          descripcion: formData.descripcion
+        });
+
+        // Convertir a formato UI y agregar al estado
+        const tareaUI: TareaUI = {
+          id: nuevaTarea.id.toString(),
+          titulo: nuevaTarea.titulo,
+          descripcion: nuevaTarea.descripcion,
+          fechaCreacion: formData.fechaCreacion,
+          completada: false
+        };
+        
+        setTareas([tareaUI, ...tareas]);
+      } else {
+        // Editar tarea existente
+        if (currentTarea) {
+          await tasksApi.update(parseInt(currentTarea.id), {
+            titulo: formData.titulo,
+            descripcion: formData.descripcion
+          });
+
+          const tareasActualizadas = tareas.map(t => 
+            t.id === currentTarea.id 
+              ? { ...t, titulo: formData.titulo, descripcion: formData.descripcion, fechaCreacion: formData.fechaCreacion }
+              : t
+          );
+          setTareas(tareasActualizadas);
+        }
       }
+      
+      cerrarModal();
+    } catch (err) {
+      console.error('Error guardando tarea:', err);
+      alert('Error al guardar la tarea');
     }
-    
-    cerrarModal();
   };
 
-  const toggleCompletada = (id: string) => {
-    const tareasActualizadas = tareas.map(t => 
-      t.id === id ? { ...t, completada: !t.completada } : t
-    );
-    setTareas(tareasActualizadas);
-  };
+  const toggleCompletada = async (id: string) => {
+    const tarea = tareas.find(t => t.id === id);
+    if (!tarea) return;
 
-  const eliminarTarea = (id: string) => {
-    if (window.confirm('¿Estás seguro de que deseas eliminar esta tarea?')) {
-      const tareasActualizadas = tareas.filter(t => t.id !== id);
+    try {
+      // Actualizar en el backend
+      await tasksApi.update(parseInt(id), {
+        completada: !tarea.completada
+      });
+
+      // Actualizar en el estado local
+      const tareasActualizadas = tareas.map(t => 
+        t.id === id ? { ...t, completada: !t.completada } : t
+      );
       setTareas(tareasActualizadas);
+    } catch (err) {
+      console.error('Error actualizando tarea:', err);
+      alert('Error al actualizar la tarea');
+    }
+  };
+
+  const eliminarTarea = async (id: string) => {
+    if (window.confirm('¿Estás seguro de que deseas eliminar esta tarea?')) {
+      try {
+        // Eliminar del backend
+        await tasksApi.delete(parseInt(id));
+
+        // Eliminar del estado local
+        const tareasActualizadas = tareas.filter(t => t.id !== id);
+        setTareas(tareasActualizadas);
+      } catch (err) {
+        console.error('Error eliminando tarea:', err);
+        alert('Error al eliminar la tarea');
+      }
     }
   };
 
   // Estadísticas
   const tareasCompletadas = tareas.filter(t => t.completada).length;
   const tareasPendientes = tareas.filter(t => !t.completada).length;
+
+  if (!userId) {
+    return <div>Error: No hay usuario autenticado</div>;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-gray-900">
@@ -206,7 +265,22 @@ const Tareas: React.FC = () => {
 
         {/* Lista de tareas */}
         <div className="bg-white/5 backdrop-blur-sm rounded-xl border border-blue-500/20 overflow-hidden">
-          {tareas.length === 0 ? (
+          {loading ? (
+            <div className="text-center py-16">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-400 mx-auto mb-4"></div>
+              <p className="text-gray-400">Cargando tareas...</p>
+            </div>
+          ) : error ? (
+            <div className="text-center py-16">
+              <p className="text-red-400">{error}</p>
+              <button 
+                onClick={cargarTareas}
+                className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg"
+              >
+                Reintentar
+              </button>
+            </div>
+          ) : tareas.length === 0 ? (
             <div className="text-center py-16">
               <FaTasks className="w-16 h-16 text-gray-600 mx-auto mb-4" />
               <h3 className="text-xl text-white mb-2">No hay tareas</h3>

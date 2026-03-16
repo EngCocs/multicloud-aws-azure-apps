@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import { FaEye, FaEyeSlash, FaTasks, FaCloud, FaImage, FaFileAlt } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import MenuPrincipal from '../components/MenuPrincipal';
+import { authApi } from '../services'; // Importar el servicio de autenticación
+import { useNotification } from './../components/Notification';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { showNotification } = useNotification();
   const [formData, setFormData] = useState({
     username: '',
     password: ''
@@ -27,28 +30,28 @@ const Login: React.FC = () => {
     setError(null);
 
     try {
-      const response = await fetch('/api/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username: formData.username,
-          password: formData.password,
-        }),
+      // Usar el servicio de autenticación en lugar de fetch directo
+      const response = await authApi.login({
+        username: formData.username,
+        password: formData.password,
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        alert('Login exitoso - Redirigiendo al dashboard');
-        // Redirige a la página de inicio de sesión
-        navigate('/sesion/inicio');
-      } else {
-        const data = await response.json();
-        setError(data.detail || 'Credenciales inválidas. Verifica tu usuario y contraseña.');
+      // Guardar el user_id en localStorage para usarlo en toda la aplicación
+      if (response.user_id) {
+        localStorage.setItem('userId', response.user_id.toString());
+        localStorage.setItem('username', formData.username);
+         showNotification(' Bienvenido Nuevamente', 'success', response.user_id);
+
       }
+
+      
+      
+      // Redirigir a la página de inicio de sesión
+      navigate('/sesion/inicio');
+      
     } catch (error) {
-      setError('Error de conexión. Por favor, intenta nuevamente.');
+      console.error('❌ Error en login:', error);
+      showNotification(' Verifica tus credenciales', 'error');
     } finally {
       setIsLoading(false);
     }
