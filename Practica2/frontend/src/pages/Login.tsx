@@ -27,16 +27,25 @@ const Login: React.FC = () => {
     setError(null);
 
     try {
-      // Simulación de login - aquí iría la llamada real al backend
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      // Validación simple de ejemplo
-      if (formData.username && formData.password.length >= 6) {
-        console.log('Login exitoso:', formData.username);
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: formData.username,
+          password: formData.password,
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
         alert('Login exitoso - Redirigiendo al dashboard');
-        // Aquí iría la redirección
+        // Redirige a la página de inicio de sesión
+        navigate('/sesion/inicio');
       } else {
-        setError('Credenciales inválidas. Verifica tu usuario y contraseña.');
+        const data = await response.json();
+        setError(data.detail || 'Credenciales inválidas. Verifica tu usuario y contraseña.');
       }
     } catch (error) {
       setError('Error de conexión. Por favor, intenta nuevamente.');

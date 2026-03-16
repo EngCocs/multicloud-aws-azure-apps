@@ -46,24 +46,32 @@ const Registro: React.FC = () => {
     setIsLoading(true);
     setError(null);
 
-    try {
-      // Validar que las contraseñas coincidan
-      if (formData.password !== formData.confirmPassword) {
-        setError('Las contraseñas no coinciden');
-        setIsLoading(false);
-        return;
-      }
+    // Validar que las contraseñas coincidan
+    if (formData.password !== formData.confirmPassword) {
+      setError('Las contraseñas no coinciden');
+      setIsLoading(false);
+      return;
+    }
 
-      // Simulación de registro - aquí iría la llamada real al backend
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      // Validación simple de ejemplo
-      if (formData.username && formData.email && formData.password.length >= 6) {
-        console.log('Registro exitoso:', formData);
+    try {
+      const response = await fetch('/api/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: formData.username,
+          email: formData.email,
+          password: formData.password,
+        }),
+      });
+
+      if (response.ok) {
         alert('Registro exitoso - Redirigiendo al login');
         navigate('/login');
       } else {
-        setError('Por favor, completa todos los campos correctamente.');
+        const data = await response.json();
+        setError(data.detail || 'Error al registrar usuario');
       }
     } catch (error) {
       setError('Error de conexión. Por favor, intenta nuevamente.');
