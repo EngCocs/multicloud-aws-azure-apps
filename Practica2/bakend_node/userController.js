@@ -1,355 +1,408 @@
 const bcrypt = require('bcryptjs');
-const fs = require('fs/promises');
-const path = require('path');
-
 const db = require('./config/db');
+const path = require('path');
+const fs = require('fs').promises;
 
-const getUploadedProfileFile = (req) => {
-    if (Array.isArray(req.files) && req.files[0]) {
-        return req.files[0];
-    }
-
-    if (req.files?.profileImage?.[0]) {
-        return req.files.profileImage[0];
-    }
-
-    if (req.files?.profilePic?.[0]) {
-        return req.files.profilePic[0];
-    }
-
-    return null;
+// Helper para construir URL de archivos (igual que Python)
+const buildFileUrl = (req, filePath) => {
+  if (!filePath) return null;
+  const relativePath = path.relative(__dirname, filePath).replace(/\\/g, '/');
+  return `${req.protocol}://${req.get('host')}/${relativePath}`;
 };
 
-const removeUploadedFile = async (filePath) => {
-    if (!filePath) {
-        return;
-    }
-
-    try {
-        await fs.unlink(filePath);
-    } catch (error) {
-        if (error.code !== 'ENOENT') {
-            console.error('No se pudo eliminar el archivo subido:', error.message);
-        }
-    }
-};
-
-const buildPublicImageUrl = (req, imagePath) => {
-    if (!imagePath) {
-        return null;
-    }
-
-    return `${req.protocol}://${req.get('host')}/${imagePath.replace(/\\/g, '/')}`;
-};
-
+// ============================================
+// REGISTRO (igual que Python)
+// ============================================
 const registerUser = async (req, res) => {
-    const profileFile = getUploadedProfileFile(req);
-
-    try {
-        const { username, email, password, confirmPassword } = req.body;
-
-        if (!username || !email || !password || !confirmPassword) {
-            await removeUploadedFile(profileFile?.path);
-            return res.status(400).json({ message: 'Todos los campos son obligatorios' });
-        }
-
-        if (!profileFile) {
-            return res.status(400).json({ message: 'La imagen de perfil es obligatoria' });
-        }
-
-        if (password !== confirmPassword) {
-            await removeUploadedFile(profileFile.path);
-            return res.status(400).json({ message: 'Las contraseñas no coinciden' });
-        }
-
-        const normalizedUsername = username.trim();
-        const normalizedEmail = email.trim().toLowerCase();
-
-        const existingUser = await db.query(
-            'SELECT id, username, email FROM usuarios WHERE username = $1 OR email = $2',
-            [normalizedUsername, normalizedEmail]
-        );
-
-        if (existingUser.rowCount > 0) {
-            await removeUploadedFile(profileFile.path);
-
-            const duplicatedField = existingUser.rows[0].username === normalizedUsername
-                ? 'El nombre de usuario ya esta registrado'
-                : 'El correo electrónico ya esta registrado';
-
-            return res.status(409).json({ message: duplicatedField });
-        }
-
-        const hashedPassword = await bcrypt.hash(password, 10);
-        const relativeImagePath = path.relative(__dirname, profileFile.path).replace(/\\/g, '/');
-
-        const result = await db.query(
-            `INSERT INTO usuarios (username, email, password_hash, profile_image_url)
-             VALUES ($1, $2, $3, $4)
-             RETURNING id, username, email, profile_image_url, fecha_registro`,
-            [normalizedUsername, normalizedEmail, hashedPassword, relativeImagePath]
-        );
-
-        const user = result.rows[0];
-
-        return res.status(201).json({
-            message: 'Usuario registrado exitosamente',
-            user: {
-                id: user.id,
-                username: user.username,
-                email: user.email,
-                profile_image_url: buildPublicImageUrl(req, user.profile_image_url),
-                fecha_registro: user.fecha_registro,
-            },
-        });
-    } catch (error) {
-        await removeUploadedFile(profileFile?.path);
-        console.error(error);
-        return res.status(500).json({ message: 'Error en el servidor' });
+  try {
+    console.log('     [Register] Datos:', req.body);
+    
+    const { username, email, password } = req.body;
+    
+    if (!username || !email || !password) {
+      return res.status(400).json({ 
+        detail: 'Todos los campos son obligatorios' 
+      });
     }
+
+    // Verificar si el usuario ya existe
+    const existingUser = await db.query(
+      'SELECT id FROM usuarios WHERE username = $1 OR email = $2',
+      [username, email]
+    );
+
+    if (existingUser.rows.length > 0) {
+      return res.status(400).json({ 
+        detail: 'Username ya registrado' 
+      });
+    }
+
+    // Hash de contraseña
+    const hashedPassword = await bcrypt.hash(password, 10);
+    
+    // Insertar usuario
+    const result = await db.query(
+      `INSERT INTO usuarios (username, email, password_hash)
+       VALUES ($1, $2, $3)
+       RETURNING id, username, email`,
+      [username, email, hashedPassword]
+    );
+
+    const user = result.rows[0];
+    
+    console.log(`     Usuario registrado con ID: ${user.id}`);
+    
+    return res.status(200).json({
+      message: "Usuario creado con éxito",
+      user_id: user.id
+    });
+
+  } catch (error) {
+    console.error('    Error en registro:', error);
+    return res.status(500).json({ 
+      detail: 'Error en el servidor' 
+    });
+  }
 };
 
+// ============================================
+// LOGIN (igual que Python)
+// ============================================
 const loginUser = async (req, res) => {
-    try {
-        const { username, password } = req.body;
+  try {
+    console.log('     [Login] Datos:', req.body);
+    
+    const { username, password } = req.body;
 
-        if (!username || !password) {
-            return res.status(400).json({ message: 'Username y password son obligatorios' });
-        }
-
-        const result = await db.query(
-            `SELECT id, username, email, password_hash, profile_image_url, fecha_registro
-             FROM usuarios
-             WHERE username = $1`,
-            [username.trim()]
-        );
-
-        if (result.rowCount === 0) {
-            return res.status(401).json({ message: 'Credenciales incorrectas' });
-        }
-
-        const user = result.rows[0];
-        const isPasswordValid = await bcrypt.compare(password, user.password_hash);
-
-        if (!isPasswordValid) {
-            return res.status(401).json({ message: 'Credenciales incorrectas' });
-        }
-
-        return res.status(200).json({
-            message: 'Login exitoso',
-            user: {
-                id: user.id,
-                username: user.username,
-                email: user.email,
-                profile_image_url: buildPublicImageUrl(req, user.profile_image_url),
-                fecha_registro: user.fecha_registro,
-            },
-        });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ message: 'Error en el servidor' });
+    if (!username || !password) {
+      return res.status(400).json({ 
+        detail: 'Username y password son obligatorios' 
+      });
     }
+
+    const result = await db.query(
+      'SELECT id, username, password_hash FROM usuarios WHERE username = $1',
+      [username]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({ 
+        detail: 'Credenciales incorrectas' 
+      });
+    }
+
+    const user = result.rows[0];
+    const validPassword = await bcrypt.compare(password, user.password_hash);
+
+    if (!validPassword) {
+      return res.status(401).json({ 
+        detail: 'Credenciales incorrectas' 
+      });
+    }
+
+    console.log(`     Login exitoso para usuario: ${user.username} (ID: ${user.id})`);
+    
+    return res.status(200).json({
+      message: "Login exitoso",
+      user_id: user.id
+    });
+
+  } catch (error) {
+    console.error('    Error en login:', error);
+    return res.status(500).json({ 
+      detail: 'Error en el servidor' 
+    });
+  }
 };
 
+// ============================================
+// CREAR TAREA (igual que Python)
+// ============================================
 const createTask = async (req, res) => {
-    try {
-        const { usuario_id, titulo, descripcion } = req.body || {};
+  try {
+    const { usuario_id, titulo, descripcion } = req.body;
 
-        if (!usuario_id || !titulo) {
-            return res.status(400).json({ message: 'El usuario y el titulo de la tarea son obligatorios' });
-        }
-
-        const userResult = await db.query('SELECT id FROM usuarios WHERE id = $1', [usuario_id]);
-        if (userResult.rowCount === 0) {
-            return res.status(404).json({ message: 'Usuario no encontrado' });
-        }
-
-        const result = await db.query(
-            `INSERT INTO tareas (usuario_id, titulo, descripcion)
-             VALUES ($1, $2, $3)
-             RETURNING id, usuario_id, titulo, descripcion, completada, fecha_creacion`,
-            [usuario_id, titulo.trim(), descripcion || null]
-        );
-
-        return res.status(201).json({
-            message: 'Tarea creada correctamente',
-            task: result.rows[0],
-        });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ message: 'Error en el servidor' });
+    if (!usuario_id || !titulo) {
+      return res.status(400).json({ 
+        detail: 'usuario_id y titulo son obligatorios' 
+      });
     }
+
+    // Verificar que el usuario existe
+    const userResult = await db.query(
+      'SELECT id FROM usuarios WHERE id = $1',
+      [usuario_id]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ 
+        detail: 'Usuario no encontrado' 
+      });
+    }
+
+    const result = await db.query(
+      `INSERT INTO tareas (usuario_id, titulo, descripcion)
+       VALUES ($1, $2, $3)
+       RETURNING id, usuario_id, titulo, descripcion, completada, fecha_creacion`,
+      [usuario_id, titulo, descripcion || null]
+    );
+
+    console.log(`     Tarea creada para usuario ${usuario_id}: ${titulo}`);
+    
+    return res.status(200).json(result.rows[0]);
+
+  } catch (error) {
+    console.error('    Error creando tarea:', error);
+    return res.status(500).json({ 
+      detail: 'Error en el servidor' 
+    });
+  }
 };
 
+// ============================================
+// LISTAR TAREAS (igual que Python)
+// ============================================
 const listTasksForUser = async (req, res) => {
-    try {
-        const { userId } = req.params;
+  try {
+    const { userId } = req.params;
 
-        const result = await db.query(
-            `SELECT id, usuario_id, titulo, descripcion, completada, fecha_creacion
-             FROM tareas
-             WHERE usuario_id = $1
-             ORDER BY fecha_creacion DESC, id DESC`,
-            [userId]
-        );
+    const result = await db.query(
+      `SELECT id, usuario_id, titulo, descripcion, completada, fecha_creacion
+       FROM tareas
+       WHERE usuario_id = $1
+       ORDER BY fecha_creacion DESC`,
+      [userId]
+    );
 
-        return res.status(200).json(result.rows);
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ message: 'Error en el servidor' });
-    }
+    return res.status(200).json(result.rows);
+
+  } catch (error) {
+    console.error('    Error listando tareas:', error);
+    return res.status(500).json({ 
+      detail: 'Error en el servidor' 
+    });
+  }
 };
 
+// ============================================
+// ACTUALIZAR TAREA (igual que Python)
+// ============================================
 const updateTask = async (req, res) => {
-    try {
-        const { taskId } = req.params;
-        const { titulo, descripcion } = req.body || {};
+  try {
+    const { taskId } = req.params;
+    const { titulo, descripcion, completada } = req.body;
 
-        if (!titulo && typeof descripcion === 'undefined') {
-            return res.status(400).json({ message: 'Debe enviar al menos un campo para actualizar' });
-        }
+    // Construir la consulta dinámicamente
+    let updates = [];
+    let values = [];
+    let paramCount = 1;
 
-        const result = await db.query(
-            `UPDATE tareas
-             SET titulo = COALESCE($1, titulo),
-                 descripcion = COALESCE($2, descripcion)
-             WHERE id = $3
-             RETURNING id, usuario_id, titulo, descripcion, completada, fecha_creacion`,
-            [titulo ? titulo.trim() : null, typeof descripcion !== 'undefined' ? descripcion : null, taskId]
-        );
-
-        if (result.rowCount === 0) {
-            return res.status(404).json({ message: 'Tarea no encontrada' });
-        }
-
-        return res.status(200).json({
-            message: 'Tarea actualizada correctamente',
-            task: result.rows[0],
-        });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ message: 'Error en el servidor' });
+    if (titulo !== undefined) {
+      updates.push(`titulo = $${paramCount++}`);
+      values.push(titulo);
     }
+    if (descripcion !== undefined) {
+      updates.push(`descripcion = $${paramCount++}`);
+      values.push(descripcion);
+    }
+    if (completada !== undefined) {
+      updates.push(`completada = $${paramCount++}`);
+      values.push(completada);
+    }
+
+    if (updates.length === 0) {
+      return res.status(400).json({ 
+        detail: 'No hay campos para actualizar' 
+      });
+    }
+
+    values.push(taskId);
+    const query = `UPDATE tareas SET ${updates.join(', ')} WHERE id = $${paramCount} RETURNING *`;
+    
+    const result = await db.query(query, values);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ 
+        detail: 'Tarea no encontrada' 
+      });
+    }
+
+    console.log(`     Tarea ${taskId} actualizada`);
+    
+    return res.status(200).json({
+      message: "Tarea actualizada"
+    });
+
+  } catch (error) {
+    console.error('    Error actualizando tarea:', error);
+    return res.status(500).json({ 
+      detail: 'Error en el servidor' 
+    });
+  }
 };
 
-const completeTask = async (req, res) => {
-    try {
-        const { taskId } = req.params;
-        const { completada } = req.body;
-
-        const value = typeof completada === 'boolean' ? completada : true;
-
-        const result = await db.query(
-            `UPDATE tareas
-             SET completada = $1
-             WHERE id = $2
-             RETURNING id, usuario_id, titulo, descripcion, completada, fecha_creacion`,
-            [value, taskId]
-        );
-
-        if (result.rowCount === 0) {
-            return res.status(404).json({ message: 'Tarea no encontrada' });
-        }
-
-        return res.status(200).json({
-            message: 'Estado de la tarea actualizado',
-            task: result.rows[0],
-        });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ message: 'Error en el servidor' });
-    }
-};
-
+// ============================================
+// ELIMINAR TAREA (igual que Python)
+// ============================================
 const deleteTask = async (req, res) => {
-    try {
-        const { taskId } = req.params;
+  try {
+    const { taskId } = req.params;
 
-        const result = await db.query('DELETE FROM tareas WHERE id = $1 RETURNING id', [taskId]);
+    const result = await db.query(
+      'DELETE FROM tareas WHERE id = $1 RETURNING id',
+      [taskId]
+    );
 
-        if (result.rowCount === 0) {
-            return res.status(404).json({ message: 'Tarea no encontrada' });
-        }
-
-        return res.status(200).json({ message: 'Tarea eliminada correctamente' });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ message: 'Error en el servidor' });
+    if (result.rows.length === 0) {
+      return res.status(404).json({ 
+        detail: 'Tarea no encontrada' 
+      });
     }
+
+    console.log(`     Tarea ${taskId} eliminada`);
+    
+    return res.status(200).json({
+      message: "Tarea eliminada"
+    });
+
+  } catch (error) {
+    console.error('    Error eliminando tarea:', error);
+    return res.status(500).json({ 
+      detail: 'Error en el servidor' 
+    });
+  }
 };
 
+// ============================================
+// SUBIR ARCHIVO (igual que Python)
+// ============================================
 const uploadFile = async (req, res) => {
-    try {
-        const { userId } = req.params;
-        const file = Array.isArray(req.files) && req.files[0]
-            ? req.files[0]
-            : req.file || null;
+  try {
+    const { userId } = req.params;
+    const file = req.file;
 
-        if (!file) {
-            return res.status(400).json({ message: 'Debe enviar un archivo' });
-        }
-
-        const userResult = await db.query('SELECT id FROM usuarios WHERE id = $1', [userId]);
-        if (userResult.rowCount === 0) {
-            return res.status(404).json({ message: 'Usuario no encontrado' });
-        }
-
-        const relativePath = path.relative(__dirname, file.path).replace(/\\/g, '/');
-
-        const result = await db.query(
-            `INSERT INTO archivos (usuario_id, nombre_archivo, tipo_archivo, ruta_archivo)
-             VALUES ($1, $2, $3, $4)
-             RETURNING id, usuario_id, nombre_archivo, tipo_archivo, ruta_archivo, fecha_carga`,
-            [userId, file.originalname, file.mimetype || 'application/octet-stream', relativePath]
-        );
-
-        const saved = result.rows[0];
-
-        return res.status(201).json({
-            message: 'Archivo cargado correctamente',
-            file: {
-                ...saved,
-                url: buildPublicImageUrl(req, saved.ruta_archivo),
-            },
-        });
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ message: 'Error en el servidor' });
+    if (!file) {
+      return res.status(400).json({ 
+        detail: 'No se envió ningún archivo' 
+      });
     }
+
+    // Verificar que el usuario existe
+    const userResult = await db.query(
+      'SELECT id FROM usuarios WHERE id = $1',
+      [userId]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({ 
+        detail: 'Usuario no encontrado' 
+      });
+    }
+
+    const result = await db.query(
+      `INSERT INTO archivos (usuario_id, nombre_archivo, tipo_archivo, ruta_archivo)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id`,
+      [userId, file.originalname, file.mimetype, file.path]
+    );
+
+    console.log(`     Archivo subido: ${file.originalname} para usuario ${userId}`);
+    
+    return res.status(200).json({
+      message: "Archivo cargado",
+      file_id: result.rows[0].id
+    });
+
+  } catch (error) {
+    console.error('    Error subiendo archivo:', error);
+    return res.status(500).json({ 
+      detail: 'Error en el servidor' 
+    });
+  }
 };
 
+// ============================================
+// LISTAR ARCHIVOS (igual que Python)
+// ============================================
 const listFilesForUser = async (req, res) => {
-    try {
-        const { userId } = req.params;
+  try {
+    const { userId } = req.params;
 
-        const result = await db.query(
-            `SELECT id, usuario_id, nombre_archivo, tipo_archivo, ruta_archivo, fecha_carga
-             FROM archivos
-             WHERE usuario_id = $1
-             ORDER BY fecha_carga DESC, id DESC`,
-            [userId]
-        );
+    const result = await db.query(
+      `SELECT id, usuario_id, nombre_archivo, tipo_archivo, ruta_archivo, fecha_carga
+       FROM archivos
+       WHERE usuario_id = $1
+       ORDER BY fecha_carga DESC`,
+      [userId]
+    );
 
-        const base = result.rows.map((file) => ({
-            ...file,
-            url: buildPublicImageUrl(req, file.ruta_archivo),
-        }));
+    // Construir URLs completas (como Python)
+    const files = result.rows.map(file => ({
+      ...file,
+      url: buildFileUrl(req, file.ruta_archivo)
+    }));
 
-        return res.status(200).json(base);
-    } catch (error) {
-        console.error(error);
-        return res.status(500).json({ message: 'Error en el servidor' });
+    return res.status(200).json(files);
+
+  } catch (error) {
+    console.error('    Error listando archivos:', error);
+    return res.status(500).json({ 
+      detail: 'Error en el servidor' 
+    });
+  }
+};
+
+// ============================================
+// OBTENER CONTENIDO DE ARCHIVO (igual que Python)
+// ============================================
+const getFileContent = async (req, res) => {
+  try {
+    const { fileId } = req.params;
+
+    const result = await db.query(
+      'SELECT id, nombre_archivo, tipo_archivo, ruta_archivo FROM archivos WHERE id = $1',
+      [fileId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ 
+        detail: 'Archivo no encontrado' 
+      });
     }
+
+    const file = result.rows[0];
+
+    if (!file.tipo_archivo.startsWith('text/')) {
+      return res.status(400).json({ 
+        detail: 'El archivo no es de tipo texto' 
+      });
+    }
+
+    const content = await fs.readFile(file.ruta_archivo, 'utf-8');
+
+    return res.status(200).json({
+      id: file.id,
+      nombre: file.nombre_archivo,
+      contenido: content,
+      tipo: file.tipo_archivo
+    });
+
+  } catch (error) {
+    console.error('    Error leyendo archivo:', error);
+    return res.status(500).json({ 
+      detail: 'Error al leer el archivo' 
+    });
+  }
 };
 
 module.exports = {
-    registerUser,
-    loginUser,
-    createTask,
-    listTasksForUser,
-    updateTask,
-    completeTask,
-    deleteTask,
-    uploadFile,
-    listFilesForUser,
+  registerUser,
+  loginUser,
+  createTask,
+  listTasksForUser,
+  updateTask,
+  deleteTask,
+  uploadFile,
+  listFilesForUser,
+  getFileContent
 };

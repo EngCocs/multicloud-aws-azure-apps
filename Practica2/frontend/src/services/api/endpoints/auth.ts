@@ -4,6 +4,7 @@ export interface RegisterData {
   username: string;
   email: string;
   password: string;
+  confirmPassword?: string; // Para Node
 }
 
 export interface LoginData {
@@ -13,8 +14,13 @@ export interface LoginData {
 
 export interface AuthResponse {
   message: string;
-  user_id?: number;
-  username?: string;
+  user_id?: number;      // Python
+  user?: {               // Node
+    id: number;
+    username: string;
+    email: string;
+    profile_image_url?: string;
+  };
 }
 
 export interface UserData {
@@ -26,7 +32,7 @@ export interface UserData {
 }
 
 export const authApi = {
-  register: (data: RegisterData) => 
+   register: (data: RegisterData) => 
     apiClient.post<AuthResponse>('/register', data),
 
   login: (data: LoginData) => 

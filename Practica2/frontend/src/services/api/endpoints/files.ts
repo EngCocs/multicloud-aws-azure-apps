@@ -20,7 +20,11 @@ export interface FileContent {
 
 export interface UploadResponse {
   message: string;
-  file_id: number;
+  file_id?: number; // Python
+  file?: {          // Node
+    id: number;
+    url: string;
+  };
 }
 
 export const filesApi = {
