@@ -2,24 +2,25 @@ from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
-# Configuración de la base de datos PostgreSQL
-SQLALCHEMY_DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/mydatabase"
+SQLALCHEMY_DATABASE_URL = (
+    "postgresql+psycopg2://postgres:EU0F2mdxietSRPjJ0D3z@database-1.c9auqu6uo3q6.us-east-2.rds.amazonaws.com:5432/postgres"
+)
 
-# Crear engine con soporte para conexiones
 engine = create_engine(
     SQLALCHEMY_DATABASE_URL,
     pool_size=10,
     max_overflow=20,
     pool_pre_ping=True,
+    connect_args={
+        "sslmode": "verify-full",
+        "sslrootcert": "./global-bundle.pem"
+    }
 )
 
-# Crear sesión local
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-# Base para modelos declarativos
 Base = declarative_base()
 
-# Dependencia para obtener la sesión de BD
 def get_db():
     db = SessionLocal()
     try:

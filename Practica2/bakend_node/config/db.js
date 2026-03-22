@@ -4,14 +4,18 @@ const { Pool } = require('pg');
 
 
 const pool = new Pool({
-  host: process.env.PGHOST || 'localhost',
+  host: process.env.PGHOST || 'database-1.c9auqu6uo3q6.us-east-2.rds.amazonaws.com',
   port: parseInt(process.env.PGPORT || '5432'),
-  database: process.env.PGDATABASE || 'mydatabase',
+  database: process.env.PGDATABASE || 'postgres',
   user: process.env.PGUSER || 'postgres',
-  password: process.env.PGPASSWORD || 'postgres',
+  password: process.env.PGPASSWORD || 'EU0F2mdxietSRPjJ0D3z',
+  ssl: {
+    rejectUnauthorized: false
+  },
   // Timeout para no esperar demasiado
   connectionTimeoutMillis: 5000,
 });
+
 
 // Probar la conexión inmediatamente
 pool.connect((err, client, release) => {

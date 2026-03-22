@@ -7,14 +7,20 @@ const router = express.Router();
 const userController = require('./userController');
 
 // Configuración de directorios
-const uploadDir = path.resolve(__dirname, '..', 'uploads');
+const uploadDir = path.resolve(__dirname, '.', 'uploads');
 const profileDir = path.join(uploadDir, 'profile-images');
 const filesDir = path.join(uploadDir, 'files');
+
+// console.log("🚀 userRoutes cargado");
+// console.log("📁 uploadDir:", uploadDir);
+// console.log("📁 profileDir:", profileDir);
+// console.log("📁 filesDir:", filesDir);
 
 // Crear directorios si no existen
 [uploadDir, profileDir, filesDir].forEach(dir => {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
+    //console.log("Creando carpeta si no existe:", dir);
   }
 });
 

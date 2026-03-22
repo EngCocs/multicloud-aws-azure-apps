@@ -26,6 +26,10 @@ const registerUser = async (req, res) => {
     console.log('     [Register] Datos:', req.body);
     
     const { username, email, password } = req.body;
+
+    //Esta es la url de la imahen
+    const filePath = req.file ? req.file.path : null;
+    const imageUrl = buildFileUrl(req, filePath);
     
     if (!username || !email || !password) {
       return res.status(400).json({ 
@@ -50,10 +54,10 @@ const registerUser = async (req, res) => {
     
     // Insertar usuario
     const result = await db.query(
-      `INSERT INTO usuarios (username, email, password_hash)
-       VALUES ($1, $2, $3)
-       RETURNING id, username, email`,
-      [username, email, hashedPassword]
+      `INSERT INTO usuarios (username, email, password_hash, profile_image_url)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, username, email, profile_image_url`,
+      [username, email, hashedPassword, imageUrl]
     );
 
     const user = result.rows[0];
