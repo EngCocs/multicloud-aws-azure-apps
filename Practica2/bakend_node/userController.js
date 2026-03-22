@@ -6,7 +6,15 @@ const fs = require('fs').promises;
 // Helper para construir URL de archivos (igual que Python)
 const buildFileUrl = (req, filePath) => {
   if (!filePath) return null;
-  const relativePath = path.relative(__dirname, filePath).replace(/\\/g, '/');
+  const normalizedPath = filePath.replace(/\\/g, '/');
+  const uploadsSegment = '/uploads/';
+  const uploadsIndex = normalizedPath.lastIndexOf(uploadsSegment);
+
+  if (uploadsIndex === -1) {
+    return null;
+  }
+
+  const relativePath = normalizedPath.slice(uploadsIndex + 1);
   return `${req.protocol}://${req.get('host')}/${relativePath}`;
 };
 

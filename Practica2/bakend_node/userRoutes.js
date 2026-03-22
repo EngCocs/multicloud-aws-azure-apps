@@ -7,7 +7,7 @@ const router = express.Router();
 const userController = require('./userController');
 
 // Configuración de directorios
-const uploadDir = path.join(__dirname, 'uploads');
+const uploadDir = path.resolve(__dirname, '..', 'uploads');
 const profileDir = path.join(uploadDir, 'profile-images');
 const filesDir = path.join(uploadDir, 'files');
 

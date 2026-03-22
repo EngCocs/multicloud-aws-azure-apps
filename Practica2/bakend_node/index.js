@@ -15,7 +15,7 @@ app.use(cors({
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', express.static(path.resolve(__dirname, '..', 'uploads')));
 
 // Logger
 app.use((req, res, next) => {
@@ -62,7 +62,7 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
-  console.log(`\n🚀 Servidor Node corriendo en http://localhost:${PORT}`);
+  console.log(`\n Servidor Node corriendo en http://localhost:${PORT}`);
   console.log(`   - POST   http://localhost:${PORT}/register`);
   console.log(`   - POST   http://localhost:${PORT}/login`);
   console.log(`   - POST   http://localhost:${PORT}/tasks`);

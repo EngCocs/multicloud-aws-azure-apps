@@ -14,7 +14,7 @@ async function testConnection() {
   try {
     console.log('🔍 Probando conexión a PostgreSQL...');
     const res = await pool.query('SELECT NOW()');
-    console.log('✅ Conexión exitosa!');
+    console.log('Conexión exitosa!');
     console.log('   Hora del servidor:', res.rows[0].now);
     
     // Probar que la tabla usuarios existe
@@ -24,13 +24,13 @@ async function testConnection() {
       WHERE table_schema = 'public'
     `);
     
-    console.log('\n📊 Tablas en la base de datos:');
+    console.log('\n Tablas en la base de datos:');
     tables.rows.forEach(row => {
       console.log('   -', row.table_name);
     });
     
   } catch (err) {
-    console.error('❌ Error:', err.message);
+    console.error(' Error:', err.message);
     console.error('   Código:', err.code);
   } finally {
     await pool.end();
