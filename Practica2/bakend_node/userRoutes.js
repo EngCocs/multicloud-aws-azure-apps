@@ -7,7 +7,7 @@ const router = express.Router();
 const userController = require('./userController');
 
 // Configuración de directorios
-const uploadDir = path.resolve(__dirname, '.', 'uploads');
+const uploadDir = path.resolve(__dirname, '..', 'uploads');
 const profileDir = path.join(uploadDir, 'profile-images');
 const filesDir = path.join(uploadDir, 'files');
 
@@ -63,6 +63,8 @@ router.use((req, res, next) => {
 // ============================================
 router.post('/register', profileUpload.single('profileImage'), userController.registerUser);
 router.post('/login', userController.loginUser);
+router.get('/user/:userId', userController.getUser);
+router.post('/upload-profile-image/:userId', profileUpload.single('file'), userController.uploadProfileImage);
 
 // ============================================
 // ENDPOINTS DE TAREAS (igual que Python)
