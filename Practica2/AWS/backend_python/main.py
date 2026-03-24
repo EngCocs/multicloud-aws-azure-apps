@@ -1,7 +1,9 @@
+import requests # Agrega este import al inicio
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File as FastFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
+
 import shutil
 import os
 import uuid
@@ -10,6 +12,9 @@ import models
 import schemas
 import auth
 import database
+
+
+
 
 
 app = FastAPI()
@@ -67,15 +72,16 @@ def get_user(user_id: int, db: Session = Depends(database.get_db)):
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     
     # Construir URL completa de la imagen
-    profile_url = None
-    if user.profile_image_url:
-        profile_url = f"http://localhost:8000/{user.profile_image_url}"
+    url = user.profile_image_url
+    # Lógica inteligente: Si no empieza con http, es local. Si empieza con http, es S3.
+    if url and not url.startswith("http"):
+        url = f"http://localhost:8000/{url}"
     
     return {
         "id": user.id,
         "username": user.username,
         "email": user.email,
-        "profile_image_url": profile_url,
+        "profile_image_url": url,
         "fecha_registro": user.fecha_registro
     }
 
@@ -99,7 +105,7 @@ def register(user_data: schemas.UserCreate, db: Session = Depends(database.get_d
         username=user_data.username,
         email=user_data.email,
         password_hash=hashed_pwd,
-        profile_image_url=None  # Inicialmente sin imagen
+        profile_image_url=user_data.profile_image_url
     )
     
     db.add(new_user)
@@ -229,74 +235,65 @@ def list_files(user_id: int, db: Session = Depends(database.get_db)):
 
 
 @app.post("/upload-profile-image/{user_id}")
-async def upload_profile_image(user_id: int, file: UploadFile = FastFile(...), db: Session = Depends(database.get_db)):
-    # Verificar que el usuario existe
+def upload_profile_image(user_id: int, data: dict, db: Session = Depends(database.get_db)):
     user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
-    
-    # Validar que es una imagen
-    if not file.content_type.startswith('image/'):
-        raise HTTPException(status_code=400, detail="El archivo debe ser una imagen")
-    
-    # Crear directorio para imágenes de perfil si no existe
-    PROFILE_UPLOAD_DIR = "uploads/profiles"
-    os.makedirs(PROFILE_UPLOAD_DIR, exist_ok=True)
-    
-    # Generar nombre único
-    import uuid
-    file_extension = os.path.splitext(file.filename)[1]
-    unique_filename = f"profile_{user_id}_{uuid.uuid4()}{file_extension}"
-    file_path = os.path.join(PROFILE_UPLOAD_DIR, unique_filename)
-    
-    # Guardar archivo
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-    
-    # Actualizar URL en la base de datos
-    profile_url = f"uploads/profiles/{unique_filename}"
-    user.profile_image_url = profile_url
+    # Espera un JSON: { "url": "https://..." }
+    url = data.get("url")
+    if not url:
+        raise HTTPException(status_code=400, detail="No se proporcionó la URL de la imagen")
+    user.profile_image_url = url
     db.commit()
-    
-    print(f"   Imagen de perfil actualizada para usuario {user_id}: {profile_url}")
-    
+    print(f"   Imagen de perfil actualizada para usuario {user_id}: {url}")
     return {
         "message": "Imagen de perfil actualizada",
-        "profile_image_url": profile_url,
-        "full_url": f"http://localhost:8000/{profile_url}"
+        "profile_image_url": url
     }
+
+
+
+# Aca se obtiene el contenido de un archivo
 @app.get("/file-content/{file_id}")
 def get_file_content(file_id: int, db: Session = Depends(database.get_db)):
-    """Endpoint para obtener el contenido de un archivo de texto"""
-    # Buscar el archivo en la BD
+    """Endpoint para obtener el contenido de un archivo de texto desde S3 o local"""
+    
     db_file = db.query(models.File).filter(models.File.id == file_id).first()
     if not db_file:
         raise HTTPException(status_code=404, detail="Archivo no encontrado")
     
-    # Verificar que es un archivo de texto
-    if not db_file.tipo_archivo.startswith('text/'):
-        raise HTTPException(status_code=400, detail="El archivo no es de tipo texto")
-    
-    # Construir la ruta completa del archivo
-    file_path = db_file.ruta_archivo
-    
-    # Verificar que el archivo existe
-    if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="Archivo no encontrado en el servidor")
-    
+    # 1. Usar la URL de S3 si existe, de lo contrario usar ruta local
+    # IMPORTANTE: Asegúrate de que tu modelo tenga el campo 'url'
+    file_url = db_file.url if hasattr(db_file, 'url') and db_file.url else db_file.ruta_archivo
+
+    if not file_url:
+        raise HTTPException(status_code=400, detail="El archivo no tiene una ruta o URL válida")
+
     try:
-        # Leer el contenido del archivo
-        with open(file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        
+        # 2. CASO AWS S3: Si es una URL absoluta
+        if file_url.startswith("http"):
+            response = requests.get(file_url)
+            if response.status_code != 200:
+                raise HTTPException(status_code=404, detail="No se pudo obtener el archivo desde S3")
+            content = response.text
+            
+        # 3. CASO LOCAL: Si es una ruta de archivo en el servidor
+        else:
+            if not os.path.exists(file_url):
+                raise HTTPException(status_code=404, detail="Archivo local no encontrado")
+            with open(file_url, 'r', encoding='utf-8') as f:
+                content = f.read()
+
         return {
             "id": db_file.id,
             "nombre": db_file.nombre_archivo,
             "contenido": content,
             "tipo": db_file.tipo_archivo
         }
+
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error al leer el archivo: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error al procesar el archivo: {str(e)}")
+
 
 @app.delete("/files/{file_id}")
 def delete_file(file_id: int, db: Session = Depends(database.get_db)):
@@ -314,6 +311,7 @@ def delete_file(file_id: int, db: Session = Depends(database.get_db)):
     
     print(f"  Archivo {file_id} eliminado")
     return {"message": "Archivo eliminado"}
+
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
