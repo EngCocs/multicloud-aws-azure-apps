@@ -1,0 +1,18 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg2-binary
+passlib[bcrypt]
+bcrypt
+python-multipart
+email-validator
+pydantic
+
+
+#Ahora en VM solo haces:
+
+#cd /home/engel/Escritorio/Github/SEMINARIO1_A_1S2026_G6/Practica2/Azure/backend_python
+#python3 -m venv .venv
+#source .venv/bin/activate
+#pip install -r requirements.txt
+#python main.py

@@ -57,12 +57,8 @@ class ApiClient {
         const errorData = await response.json().catch(() => ({}));
         // Manejar diferentes formatos de error según el backend
         let errorMessage = `Error ${response.status}: ${response.statusText}`;
-        
-        if (this.backendType === 'python') {
-          errorMessage = errorData.detail || errorMessage;
-        } else {
-          errorMessage = errorData.message || errorMessage;
-        }
+
+        errorMessage = errorData.detail || errorData.message || errorData.error || errorMessage;
         
         throw new Error(errorMessage);
       }
@@ -149,12 +145,8 @@ class ApiClient {
           try {
             const error = JSON.parse(xhr.responseText);
             let errorMessage = 'Error uploading file';
-            
-            if (this.backendType === 'python') {
-              errorMessage = error.detail || errorMessage;
-            } else {
-              errorMessage = error.message || errorMessage;
-            }
+
+            errorMessage = error.detail || error.message || error.error || errorMessage;
             
             reject(new Error(errorMessage));
           } catch {
