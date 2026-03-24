@@ -2,7 +2,7 @@
 // constante para el manejo del backend hacia donde va dirigido y que espera para responder
 // 'PYTHON' → http://localhost:8001
 // 'NODE'   → http://localhost:3000
-const MODO = 'PYTHON'; // Í
+const MODO = 'NODE'; // Í
 
 const CONFIG = {
   NODE: {

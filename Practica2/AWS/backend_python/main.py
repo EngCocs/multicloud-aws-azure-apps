@@ -313,5 +313,11 @@ def delete_file(file_id: int, db: Session = Depends(database.get_db)):
     return {"message": "Archivo eliminado"}
 
 
+@app.get("/check")
+def check():
+    """Endpoint de verificación de estado"""
+    return 'OK', 200
+
+
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
