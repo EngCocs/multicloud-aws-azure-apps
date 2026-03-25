@@ -11,7 +11,7 @@ import {
   FaClock
 } from 'react-icons/fa';
 import MenuSesion from '../../components/sesion/MenuSesion';
-import { tasksApi, Task } from '../../services';
+import { tasksApi } from '../../services';
 
 interface TareaUI {
   id: string;
@@ -53,7 +53,7 @@ const Tareas: React.FC = () => {
       const tareasUI: TareaUI[] = data.map(task => ({
         id: task.id.toString(),
         titulo: task.titulo,
-        descripcion: task.descripcion,
+        descripcion: task.descripcion || '',
         fechaCreacion: task.fecha_creacion ? new Date(task.fecha_creacion).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
         completada: task.completada
       }));

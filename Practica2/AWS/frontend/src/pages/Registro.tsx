@@ -154,7 +154,7 @@ const Registro: React.FC = () => {
       // Guardar datos en localStorage si es necesario
       if (response.user_id) {
         localStorage.setItem('userId', response.user_id.toString());
-        localStorage.setItem('username', response.username || formData.username);
+        localStorage.setItem('username', formData.username);
       }
 
       // Redirigir al login

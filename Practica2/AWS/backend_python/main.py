@@ -3,6 +3,7 @@ from fastapi import FastAPI, Depends, HTTPException, UploadFile, File as FastFil
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
+from . import models, schemas
 
 import shutil
 import os
@@ -39,6 +40,7 @@ origins = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "http://localhost:8000",
+    "http://practica2semi1a1s2026paginawebg6.s3-website.us-east-2.amazonaws.com",
 ]
 
 app.add_middleware(
@@ -48,6 +50,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "Accept", "Origin", "X-Requested-With"],
 )
+
 
 # ============================================
 # RUTAS DE PRUEBA
@@ -180,35 +183,38 @@ def delete_task(task_id: int, db: Session = Depends(database.get_db)):
 # SECCIÓN DE ARCHIVOS
 # ============================================
 
-@app.post("/upload/{user_id}")
-async def upload_file(user_id: int, file: UploadFile = FastFile(...), db: Session = Depends(database.get_db)):
-    # Verificar que el usuario existe
+@app.post("/register-file/{user_id}")
+async def upload_file(user_id: int, data: schemas.RegisterFileAWS, db: Session = Depends(database.get_db)):
+    # 1. Verificar que el usuario existe
     user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     
-    # Generar nombre único para evitar sobreescritura
-    file_extension = os.path.splitext(file.filename)[1]
-    unique_filename = f"{uuid.uuid4()}{file_extension}"
-    file_path = os.path.join(UPLOAD_DIR, unique_filename)
-    
-    # Guardar archivo
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-    
-    # Guardar referencia en BD (guardar ruta relativa para acceso web)
+    # 2. Guardar referencia en BD (usando la URL de AWS que viene en 'data')
     new_file = models.File(
         usuario_id=user_id,
-        nombre_archivo=file.filename,
-        tipo_archivo=file.content_type,
-        ruta_archivo=f"uploads/{unique_filename}"  # Ruta relativa para acceso web
+        nombre_archivo=data.nombre_archivo,
+        tipo_archivo=data.tipo_archivo,
+        ruta_archivo=data.url,  # Guardamos el link de S3 en la columna de ruta
+        fecha_carga=data.fecha_carga or datetime.utcnow()
     )
-    db.add(new_file)
-    db.commit()
-    db.refresh(new_file)
     
-    print(f"  Archivo subido: {file.filename} para usuario {user_id}")
-    return {"message": "Archivo cargado", "file_id": new_file.id}
+    try:
+        db.add(new_file)
+        db.commit()
+        db.refresh(new_file)
+        
+        print(f"✅ Archivo registrado en Python: {data.nombre_archivo} para usuario {user_id}")
+        
+        return {
+            "message": "Archivo registrado exitosamente", 
+            "file_id": new_file.id,
+            "url": data.url
+        }
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Error al registrar en BD: {str(e)}")
+        raise HTTPException(status_code=500, detail="Error al guardar en la base de datos")
 
 @app.get("/files/{user_id}")
 def list_files(user_id: int, db: Session = Depends(database.get_db)):
@@ -319,5 +325,11 @@ def check():
     return 'OK', 200
 
 
+# if __name__ == "__main__":
+#     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+
+
 if __name__ == "__main__":
+    import uvicorn
+    # Nota que aquí usamos "main:app" (nombre del archivo : nombre de la variable FastAPI)
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

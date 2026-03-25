@@ -17,7 +17,7 @@ import {
   FaSpinner
 } from 'react-icons/fa';
 import MenuSesion from '../../components/sesion/MenuSesion';
-import { filesApi, FileMetadata } from '../../services';
+import { filesApi } from '../../services';
 import { useNotification } from '../../components/Notification';
 
 interface ArchivoUI {
