@@ -1,29 +1,57 @@
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File as FastFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
-import shutil
 import os
 import uuid
 import uvicorn
+from urllib.parse import urlparse
+from dotenv import load_dotenv
+from azure.storage.blob import BlobServiceClient, ContentSettings
 import models
 import schemas
 import auth
 import database
 
+load_dotenv()
 
 app = FastAPI()
 
 # ============================================
 # CONFIGURACIÓN DE ARCHIVOS ESTÁTICOS
 # ============================================
-UPLOAD_DIR = "uploads"
+BLOB_CONNECTION_STRING = os.getenv("AZURE_STORAGE_CONNECTION_STRING")
+BLOB_CONTAINER_NAME = (os.getenv("AZURE_STORAGE_CONTAINER") or "").strip().lower()
 
-# Crear directorio de uploads si no existe
-os.makedirs(UPLOAD_DIR, exist_ok=True)
+if not BLOB_CONNECTION_STRING or not BLOB_CONTAINER_NAME:
+    raise RuntimeError("Faltan variables de entorno: AZURE_STORAGE_CONNECTION_STRING y AZURE_STORAGE_CONTAINER")
 
-# Servir archivos estáticos desde la carpeta uploads
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+blob_service_client = BlobServiceClient.from_connection_string(BLOB_CONNECTION_STRING)
+container_client = blob_service_client.get_container_client(BLOB_CONTAINER_NAME)
+
+try:
+    container_client.create_container()
+except Exception:
+    pass
+
+
+def build_blob_name(prefix: str, original_filename: str) -> str:
+    file_extension = os.path.splitext(original_filename)[1]
+    return f"{prefix}/{uuid.uuid4()}{file_extension}"
+
+
+def upload_to_blob(file_obj, blob_name: str, content_type: str) -> str:
+    blob_client = container_client.get_blob_client(blob_name)
+    content_settings = ContentSettings(content_type=content_type or "application/octet-stream")
+    blob_client.upload_blob(file_obj, overwrite=True, content_settings=content_settings)
+    return blob_client.url
+
+
+def get_blob_name_from_url(blob_url: str) -> str:
+    parsed_url = urlparse(blob_url)
+    path_parts = parsed_url.path.lstrip("/").split("/", 1)
+    if len(path_parts) != 2:
+        raise HTTPException(status_code=400, detail="URL de blob inválida")
+    return path_parts[1]
 
 # ============================================
 # CONFIGURACIÓN DE CORS
@@ -70,10 +98,7 @@ def get_user(user_id: int, db: Session = Depends(database.get_db)):
     if not user:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     
-    # Construir URL completa de la imagen
-    profile_url = None
-    if user.profile_image_url:
-        profile_url = f"http://localhost:8000/{user.profile_image_url}"
+    profile_url = user.profile_image_url
     
     return {
         "id": user.id,
@@ -185,21 +210,16 @@ async def upload_file(user_id: int, file: UploadFile = FastFile(...), db: Sessio
     if not user:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     
-    # Generar nombre único para evitar sobreescritura
-    file_extension = os.path.splitext(file.filename)[1]
-    unique_filename = f"{uuid.uuid4()}{file_extension}"
-    file_path = os.path.join(UPLOAD_DIR, unique_filename)
-    
-    # Guardar archivo
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    # Subir archivo a Azure Blob
+    blob_name = build_blob_name("files", file.filename)
+    file_url = upload_to_blob(file.file, blob_name, file.content_type)
     
     # Guardar referencia en BD (guardar ruta relativa para acceso web)
     new_file = models.File(
         usuario_id=user_id,
         nombre_archivo=file.filename,
         tipo_archivo=file.content_type,
-        ruta_archivo=f"uploads/{unique_filename}"  # Ruta relativa para acceso web
+        ruta_archivo=file_url
     )
     db.add(new_file)
     db.commit()
@@ -214,8 +234,6 @@ def list_files(user_id: int, db: Session = Depends(database.get_db)):
     
     # Construir URLs completas para los archivos
     result = []
-    base_url = "http://localhost:8000"
-    
     for file in files:
         file_dict = {
             "id": file.id,
@@ -224,7 +242,7 @@ def list_files(user_id: int, db: Session = Depends(database.get_db)):
             "tipo_archivo": file.tipo_archivo,
             "ruta_archivo": file.ruta_archivo,
             "fecha_carga": file.fecha_carga.isoformat() if file.fecha_carga else None,  # Usar fecha_carga
-            "url": f"{base_url}/{file.ruta_archivo}"  # URL completa para acceso
+            "url": file.ruta_archivo
         }
         result.append(file_dict)
     
@@ -243,22 +261,9 @@ async def upload_profile_image(user_id: int, file: UploadFile = FastFile(...), d
     if not file.content_type.startswith('image/'):
         raise HTTPException(status_code=400, detail="El archivo debe ser una imagen")
     
-    # Crear directorio para imágenes de perfil si no existe
-    PROFILE_UPLOAD_DIR = "uploads/profiles"
-    os.makedirs(PROFILE_UPLOAD_DIR, exist_ok=True)
-    
-    # Generar nombre único
-    import uuid
-    file_extension = os.path.splitext(file.filename)[1]
-    unique_filename = f"profile_{user_id}_{uuid.uuid4()}{file_extension}"
-    file_path = os.path.join(PROFILE_UPLOAD_DIR, unique_filename)
-    
-    # Guardar archivo
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-    
     # Actualizar URL en la base de datos
-    profile_url = f"uploads/profiles/{unique_filename}"
+    blob_name = build_blob_name("profiles", file.filename)
+    profile_url = upload_to_blob(file.file, blob_name, file.content_type)
     user.profile_image_url = profile_url
     db.commit()
     
@@ -267,7 +272,7 @@ async def upload_profile_image(user_id: int, file: UploadFile = FastFile(...), d
     return {
         "message": "Imagen de perfil actualizada",
         "profile_image_url": profile_url,
-        "full_url": f"http://localhost:8000/{profile_url}"
+        "full_url": profile_url
     }
 @app.get("/file-content/{file_id}")
 def get_file_content(file_id: int, db: Session = Depends(database.get_db)):
@@ -281,17 +286,11 @@ def get_file_content(file_id: int, db: Session = Depends(database.get_db)):
     if not db_file.tipo_archivo.startswith('text/'):
         raise HTTPException(status_code=400, detail="El archivo no es de tipo texto")
     
-    # Construir la ruta completa del archivo
-    file_path = db_file.ruta_archivo
-    
-    # Verificar que el archivo existe
-    if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail="Archivo no encontrado en el servidor")
-    
     try:
-        # Leer el contenido del archivo
-        with open(file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
+        blob_name = get_blob_name_from_url(db_file.ruta_archivo)
+        blob_client = container_client.get_blob_client(blob_name)
+        blob_data = blob_client.download_blob().readall()
+        content = blob_data.decode('utf-8')
         
         return {
             "id": db_file.id,
@@ -308,9 +307,12 @@ def delete_file(file_id: int, db: Session = Depends(database.get_db)):
     if not db_file:
         raise HTTPException(status_code=404, detail="Archivo no encontrado")
     
-    # Eliminar archivo físico
-    if os.path.exists(db_file.ruta_archivo):
-        os.remove(db_file.ruta_archivo)
+    # Eliminar blob en Azure
+    try:
+        blob_name = get_blob_name_from_url(db_file.ruta_archivo)
+        container_client.delete_blob(blob_name)
+    except Exception:
+        pass
     
     # Eliminar registro de BD
     db.delete(db_file)

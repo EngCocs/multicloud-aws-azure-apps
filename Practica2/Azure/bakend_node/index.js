@@ -35,7 +35,7 @@ app.get('/', (req, res) => {
       register: 'POST /register',
       login: 'POST /login',
       tasks: 'POST /tasks, GET /tasks/:userId, PUT /tasks/:taskId, DELETE /tasks/:taskId',
-      files: 'POST /upload/:userId, GET /files/:userId, GET /file-content/:fileId'
+      files: 'POST /upload/:userId, GET /files/:userId, GET /file-content/:fileId, DELETE /files/:fileId'
     }
   });
 });
@@ -72,4 +72,5 @@ app.listen(PORT, () => {
   console.log(`   - POST   http://localhost:${PORT}/upload/:userId`);
   console.log(`   - GET    http://localhost:${PORT}/files/:userId`);
   console.log(`   - GET    http://localhost:${PORT}/file-content/:fileId`);
+  console.log(`   - DELETE http://localhost:${PORT}/files/:fileId`);
 });

@@ -1,7 +1,20 @@
 const bcrypt = require('bcryptjs');
 const db = require('./config/db');
+const { BlobServiceClient } = require('@azure/storage-blob');
 const path = require('path');
 const fs = require('fs').promises;
+
+const AZURE_STORAGE_CONNECTION_STRING = process.env.AZURE_STORAGE_CONNECTION_STRING;
+const AZURE_STORAGE_CONTAINER = (process.env.AZURE_STORAGE_CONTAINER || '').trim().toLowerCase();
+
+if (!AZURE_STORAGE_CONNECTION_STRING || !AZURE_STORAGE_CONTAINER) {
+  throw new Error('Faltan variables de entorno: AZURE_STORAGE_CONNECTION_STRING y AZURE_STORAGE_CONTAINER');
+}
+
+const blobServiceClient = BlobServiceClient.fromConnectionString(AZURE_STORAGE_CONNECTION_STRING);
+const containerClient = blobServiceClient.getContainerClient(AZURE_STORAGE_CONTAINER);
+
+containerClient.createIfNotExists({ access: 'blob' }).catch(() => {});
 
 // Helper para construir URL de archivos (igual que Python)
 const buildFileUrl = (req, filePath) => {
@@ -64,6 +77,38 @@ const resolveStoredFilePath = (storedPath) => {
   return storedPath;
 };
 
+const buildBlobName = (prefix, originalFilename = '') => {
+  const extension = path.extname(originalFilename || '');
+  return `${prefix}/${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`;
+};
+
+const uploadBufferToBlob = async (buffer, blobName, contentType) => {
+  const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+  await blockBlobClient.uploadData(buffer, {
+    blobHTTPHeaders: {
+      blobContentType: contentType || 'application/octet-stream'
+    }
+  });
+  return blockBlobClient.url;
+};
+
+const getBlobNameFromUrl = (blobUrl) => {
+  const parsed = new URL(blobUrl);
+  const pathParts = parsed.pathname.replace(/^\//, '').split('/');
+  if (pathParts.length < 2) {
+    throw new Error('URL de blob inválida');
+  }
+  return pathParts.slice(1).join('/');
+};
+
+const streamToBuffer = async (readable) => {
+  const chunks = [];
+  for await (const chunk of readable) {
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+};
+
 // ============================================
 // REGISTRO (igual que Python)
 // ============================================
@@ -73,9 +118,7 @@ const registerUser = async (req, res) => {
     
     const { username, email, password } = req.body;
 
-    //Esta es la url de la imahen
-    const filePath = req.file ? req.file.path : null;
-    const imageUrl = buildFileUrl(req, filePath);
+    let imageUrl = null;
     
     if (!username || !email || !password) {
       return res.status(400).json({ 
@@ -97,6 +140,14 @@ const registerUser = async (req, res) => {
 
     // Hash de contraseña
     const hashedPassword = await bcrypt.hash(password, 10);
+
+    if (req.file) {
+      if (!req.file.mimetype || !req.file.mimetype.startsWith('image/')) {
+        return res.status(400).json({ detail: 'La imagen de perfil debe ser una imagen válida' });
+      }
+      const blobName = buildBlobName('profiles', req.file.originalname);
+      imageUrl = await uploadBufferToBlob(req.file.buffer, blobName, req.file.mimetype);
+    }
     
     // Insertar usuario
     const result = await db.query(
@@ -234,7 +285,8 @@ const uploadProfileImage = async (req, res) => {
       return res.status(404).json({ detail: 'Usuario no encontrado' });
     }
 
-    const profilePath = toRelativeUploadPath(file.path);
+    const blobName = buildBlobName('profiles', file.originalname);
+    const profilePath = await uploadBufferToBlob(file.buffer, blobName, file.mimetype);
 
     await db.query(
       'UPDATE usuarios SET profile_image_url = $1 WHERE id = $2',
@@ -438,11 +490,14 @@ const uploadFile = async (req, res) => {
       });
     }
 
+    const blobName = buildBlobName('files', file.originalname);
+    const fileUrl = await uploadBufferToBlob(file.buffer, blobName, file.mimetype);
+
     const result = await db.query(
       `INSERT INTO archivos (usuario_id, nombre_archivo, tipo_archivo, ruta_archivo)
        VALUES ($1, $2, $3, $4)
        RETURNING id`,
-      [userId, file.originalname, file.mimetype, toRelativeUploadPath(file.path)]
+      [userId, file.originalname, file.mimetype, fileUrl]
     );
 
     console.log(`     Archivo subido: ${file.originalname} para usuario ${userId}`);
@@ -517,8 +572,18 @@ const getFileContent = async (req, res) => {
       });
     }
 
-    const absolutePath = resolveStoredFilePath(file.ruta_archivo);
-    const content = await fs.readFile(absolutePath, 'utf-8');
+    let content;
+
+    if (String(file.ruta_archivo).startsWith('http://') || String(file.ruta_archivo).startsWith('https://')) {
+      const blobName = getBlobNameFromUrl(file.ruta_archivo);
+      const blobClient = containerClient.getBlobClient(blobName);
+      const downloadResponse = await blobClient.download();
+      const buffer = await streamToBuffer(downloadResponse.readableStreamBody);
+      content = buffer.toString('utf-8');
+    } else {
+      const absolutePath = resolveStoredFilePath(file.ruta_archivo);
+      content = await fs.readFile(absolutePath, 'utf-8');
+    }
 
     return res.status(200).json({
       id: file.id,
@@ -535,6 +600,47 @@ const getFileContent = async (req, res) => {
   }
 };
 
+// ============================================
+// ELIMINAR ARCHIVO (igual que Python)
+// ============================================
+const deleteFile = async (req, res) => {
+  try {
+    const { fileId } = req.params;
+
+    const result = await db.query(
+      'SELECT id, ruta_archivo FROM archivos WHERE id = $1',
+      [fileId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ detail: 'Archivo no encontrado' });
+    }
+
+    const file = result.rows[0];
+
+    if (String(file.ruta_archivo).startsWith('http://') || String(file.ruta_archivo).startsWith('https://')) {
+      try {
+        const blobName = getBlobNameFromUrl(file.ruta_archivo);
+        await containerClient.deleteBlob(blobName);
+      } catch (error) {
+        console.warn('No se pudo eliminar el blob, se continuará eliminando el registro en BD');
+      }
+    } else {
+      const absolutePath = resolveStoredFilePath(file.ruta_archivo);
+      if (absolutePath) {
+        await fs.unlink(absolutePath).catch(() => {});
+      }
+    }
+
+    await db.query('DELETE FROM archivos WHERE id = $1', [fileId]);
+
+    return res.status(200).json({ message: 'Archivo eliminado' });
+  } catch (error) {
+    console.error('    Error eliminando archivo:', error);
+    return res.status(500).json({ detail: 'Error en el servidor' });
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
@@ -546,5 +652,6 @@ module.exports = {
   deleteTask,
   uploadFile,
   listFilesForUser,
-  getFileContent
+  getFileContent,
+  deleteFile
 };

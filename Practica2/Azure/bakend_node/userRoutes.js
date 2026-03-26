@@ -1,51 +1,18 @@
 const express = require('express');
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 
 const router = express.Router();
 const userController = require('./userController');
 
-// Configuración de directorios
-const uploadDir = path.resolve(__dirname, '..', 'uploads');
-const profileDir = path.join(uploadDir, 'profile-images');
-const filesDir = path.join(uploadDir, 'files');
-
-// console.log("🚀 userRoutes cargado");
-// console.log("📁 uploadDir:", uploadDir);
-// console.log("📁 profileDir:", profileDir);
-// console.log("📁 filesDir:", filesDir);
-
-// Crear directorios si no existen
-[uploadDir, profileDir, filesDir].forEach(dir => {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-    //console.log("Creando carpeta si no existe:", dir);
-  }
-});
-
-// Configuración para imágenes de perfil
-const profileStorage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, profileDir),
-  filename: (req, file, cb) => {
-    const unique = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, unique + path.extname(file.originalname));
-  }
-});
+// Configuración en memoria para subir luego a Azure Blob
+const profileStorage = multer.memoryStorage();
 
 const profileUpload = multer({ 
   storage: profileStorage,
   limits: { fileSize: 5 * 1024 * 1024 }
 });
 
-// Configuración para archivos generales
-const fileStorage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, filesDir),
-  filename: (req, file, cb) => {
-    const unique = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, unique + path.extname(file.originalname));
-  }
-});
+const fileStorage = multer.memoryStorage();
 
 const fileUpload = multer({ 
   storage: fileStorage,
@@ -80,5 +47,6 @@ router.delete('/tasks/:taskId', userController.deleteTask);
 router.post('/upload/:userId', fileUpload.single('file'), userController.uploadFile);
 router.get('/files/:userId', userController.listFilesForUser);
 router.get('/file-content/:fileId', userController.getFileContent);
+router.delete('/files/:fileId', userController.deleteFile);
 
 module.exports = router;

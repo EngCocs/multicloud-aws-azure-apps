@@ -7,6 +7,8 @@ bcrypt
 python-multipart
 email-validator
 pydantic
+azure-storage-blob
+python-dotenv
 
 
 #Ahora en VM solo haces:
