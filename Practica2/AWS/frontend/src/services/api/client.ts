@@ -6,7 +6,7 @@ const MODO = 'NODE'; // Í
 
 const CONFIG = {
   NODE: {
-    url: 'http://localhost:3001',
+    url: 'http://practica2grupo6-1892897611.us-east-2.elb.amazonaws.com',
     nombre: 'node'
   },
   PYTHON: {

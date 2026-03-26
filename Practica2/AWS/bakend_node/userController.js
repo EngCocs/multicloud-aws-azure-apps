@@ -1,85 +1,21 @@
 const bcrypt = require('bcryptjs');
 const db = require('./config/db');
-const path = require('path');
-const fs = require('fs').promises;
+const axios = require('axios'); 
 
-// Helper para construir URL de archivos (igual que Python)
-const buildFileUrl = (req, filePath) => {
-  if (!filePath) return null;
-  const normalizedPath = String(filePath).replace(/\\/g, '/');
-
-  if (normalizedPath.startsWith('http://') || normalizedPath.startsWith('https://')) {
-    return normalizedPath;
-  }
-
-  if (normalizedPath.startsWith('uploads/')) {
-    return `${req.protocol}://${req.get('host')}/${normalizedPath}`;
-  }
-
-  if (normalizedPath.startsWith('/uploads/')) {
-    return `${req.protocol}://${req.get('host')}${normalizedPath}`;
-  }
-
-  const uploadsSegment = '/uploads/';
-  const uploadsIndex = normalizedPath.lastIndexOf(uploadsSegment);
-
-  if (uploadsIndex === -1) {
-    return null;
-  }
-
-  const relativePath = normalizedPath.slice(uploadsIndex + 1);
-  return `${req.protocol}://${req.get('host')}/${relativePath}`;
-};
-
-const toRelativeUploadPath = (filePath) => {
-  if (!filePath) return null;
-  const normalizedPath = String(filePath).replace(/\\/g, '/');
-
-  if (normalizedPath.startsWith('uploads/') || normalizedPath.startsWith('/uploads/')) {
-    return normalizedPath.replace(/^\//, '');
-  }
-
-  const uploadsSegment = '/uploads/';
-  const uploadsIndex = normalizedPath.lastIndexOf(uploadsSegment);
-
-  if (uploadsIndex === -1) {
-    return normalizedPath;
-  }
-
-  return normalizedPath.slice(uploadsIndex + 1);
-};
-
-const resolveStoredFilePath = (storedPath) => {
-  if (!storedPath) return null;
-  const normalizedPath = String(storedPath).replace(/\\/g, '/');
-
-  if (normalizedPath.startsWith('uploads/')) {
-    return path.resolve(__dirname, '..', normalizedPath);
-  }
-
-  if (normalizedPath.startsWith('/uploads/')) {
-    return path.resolve(__dirname, '..', normalizedPath.slice(1));
-  }
-
-  return storedPath;
-};
 
 // ============================================
-// REGISTRO (igual que Python)
+// REGISTRO
 // ============================================
 const registerUser = async (req, res) => {
   try {
-    console.log('     [Register] Datos:', req.body);
-    
-    const { username, email, password } = req.body;
+    console.log('     [Register] Datos recibidos:', req.body);
 
-    //Esta es la url de la imahen
-    const filePath = req.file ? req.file.path : null;
-    const imageUrl = buildFileUrl(req, filePath);
-    
+    // Extraemos profile_image_url directamente del body (enviado desde el Frontend)
+    const { username, email, password, profile_image_url } = req.body;
+
     if (!username || !email || !password) {
-      return res.status(400).json({ 
-        detail: 'Todos los campos son obligatorios' 
+      return res.status(400).json({
+        detail: 'Todos los campos son obligatorios'
       });
     }
 
@@ -90,51 +26,52 @@ const registerUser = async (req, res) => {
     );
 
     if (existingUser.rows.length > 0) {
-      return res.status(400).json({ 
-        detail: 'Username ya registrado' 
+      return res.status(400).json({
+        detail: 'Username o Email ya registrado'
       });
     }
 
-    // Hash de contraseña
+    // Hash de contraseña (usando bcrypt)
     const hashedPassword = await bcrypt.hash(password, 10);
-    
-    // Insertar usuario
+
+    // Insertar usuario guardando la URL de AWS directamente
     const result = await db.query(
       `INSERT INTO usuarios (username, email, password_hash, profile_image_url)
        VALUES ($1, $2, $3, $4)
-       RETURNING id, username, email, profile_image_url`,
-      [username, email, hashedPassword, imageUrl]
+       RETURNING id, username, email`,
+      [username, email, hashedPassword, profile_image_url || null]
     );
 
     const user = result.rows[0];
-    
-    console.log(`     Usuario registrado con ID: ${user.id}`);
-    
+
+    console.log(`✅ Usuario registrado en BD con ID: ${user.id}`);
+
     return res.status(200).json({
       message: "Usuario creado con éxito",
-      user_id: user.id
+      user_id: user.id,
+      username: user.username
     });
 
   } catch (error) {
-    console.error('    Error en registro:', error);
-    return res.status(500).json({ 
-      detail: 'Error en el servidor' 
+    console.error(' ❌ Error en registro:', error);
+    return res.status(500).json({
+      detail: 'Error en el servidor'
     });
   }
 };
 
 // ============================================
-// LOGIN (igual que Python)
+// LOGIN (Corregido para AWS S3)
 // ============================================
 const loginUser = async (req, res) => {
   try {
     console.log('     [Login] Datos:', req.body);
-    
+
     const { username, password } = req.body;
 
     if (!username || !password) {
-      return res.status(400).json({ 
-        detail: 'Username y password son obligatorios' 
+      return res.status(400).json({
+        detail: 'Username y password son obligatorios'
       });
     }
 
@@ -144,8 +81,8 @@ const loginUser = async (req, res) => {
     );
 
     if (result.rows.length === 0) {
-      return res.status(401).json({ 
-        detail: 'Credenciales incorrectas' 
+      return res.status(401).json({
+        detail: 'Credenciales incorrectas'
       });
     }
 
@@ -153,35 +90,38 @@ const loginUser = async (req, res) => {
     const validPassword = await bcrypt.compare(password, user.password_hash);
 
     if (!validPassword) {
-      return res.status(401).json({ 
-        detail: 'Credenciales incorrectas' 
+      return res.status(401).json({
+        detail: 'Credenciales incorrectas'
       });
     }
 
-    console.log(`     Login exitoso para usuario: ${user.username} (ID: ${user.id})`);
-    
+    console.log(`Login exitoso para usuario: ${user.username} (ID: ${user.id})`);
+
+    // RESPUESTA LIMPIA: Enviamos la URL tal cual viene de la BD
     return res.status(200).json({
       message: "Login exitoso",
       user_id: user.id,
-      profile_image_url: buildFileUrl(req, user.profile_image_url),
+      profile_image_url: user.profile_image_url, // URL directa de S3
       user: {
         id: user.id,
         username: user.username,
         email: user.email,
-        profile_image_url: buildFileUrl(req, user.profile_image_url)
+        profile_image_url: user.profile_image_url // URL directa de S3
       }
     });
 
   } catch (error) {
-    console.error('    Error en login:', error);
-    return res.status(500).json({ 
-      detail: 'Error en el servidor' 
+    console.error(' ❌ Error en login:', error);
+    return res.status(500).json({
+      detail: 'Error en el servidor'
     });
   }
 };
 
+
+
 // ============================================
-// OBTENER USUARIO
+// OBTENER USUARIO (Versión S3)
 // ============================================
 const getUser = async (req, res) => {
   try {
@@ -199,15 +139,20 @@ const getUser = async (req, res) => {
     }
 
     const user = result.rows[0];
+
+    // Simplemente retornamos el objeto 'user' tal cual viene de la BD.
+    // profile_image_url ya es el link de Amazon.
     return res.status(200).json({
-      ...user,
-      profile_image_url: buildFileUrl(req, user.profile_image_url)
+      ...user
     });
+
   } catch (error) {
-    console.error('    Error obteniendo usuario:', error);
+    console.error(' Error obteniendo usuario:', error);
     return res.status(500).json({ detail: 'Error en el servidor' });
   }
 };
+
+
 
 // ============================================
 // SUBIR IMAGEN DE PERFIL
@@ -415,53 +360,39 @@ const deleteTask = async (req, res) => {
 // ============================================
 // SUBIR ARCHIVO (igual que Python)
 // ============================================
+// Ejemplo de cómo debería quedar tu función en el controlador
 const uploadFile = async (req, res) => {
   try {
     const { userId } = req.params;
-    const file = req.file;
+    const { nombre_archivo, tipo_archivo, url } = req.body; // Datos enviados por registerFileAWS del frontend
 
-    if (!file) {
-      return res.status(400).json({ 
-        detail: 'No se envió ningún archivo' 
-      });
+    if (!url || !nombre_archivo) {
+      return res.status(400).json({ detail: "Faltan datos del archivo" });
     }
 
-    // Verificar que el usuario existe
-    const userResult = await db.query(
-      'SELECT id FROM usuarios WHERE id = $1',
-      [userId]
-    );
-
-    if (userResult.rows.length === 0) {
-      return res.status(404).json({ 
-        detail: 'Usuario no encontrado' 
-      });
-    }
-
+    // Insertar en la tabla de archivos
     const result = await db.query(
       `INSERT INTO archivos (usuario_id, nombre_archivo, tipo_archivo, ruta_archivo)
        VALUES ($1, $2, $3, $4)
        RETURNING id`,
-      [userId, file.originalname, file.mimetype, toRelativeUploadPath(file.path)]
+      [userId, nombre_archivo, tipo_archivo, url] // Guardamos la URL de AWS en ruta y url
     );
 
-    console.log(`     Archivo subido: ${file.originalname} para usuario ${userId}`);
-    
-    return res.status(200).json({
-      message: "Archivo cargado",
-      file_id: result.rows[0].id
+    res.status(200).json({
+      message: "Archivo registrado exitosamente",
+      file_id: result.rows[0].id,
+      url: url
     });
-
   } catch (error) {
-    console.error('    Error subiendo archivo:', error);
-    return res.status(500).json({ 
-      detail: 'Error en el servidor' 
-    });
+    console.error("Error al registrar archivo:", error);
+    res.status(500).json({ detail: "Error interno del servidor" });
   }
 };
 
+
+
 // ============================================
-// LISTAR ARCHIVOS (igual que Python)
+// LISTAR ARCHIVOS (Corregido para AWS S3)
 // ============================================
 const listFilesForUser = async (req, res) => {
   try {
@@ -475,21 +406,25 @@ const listFilesForUser = async (req, res) => {
       [userId]
     );
 
-    // Construir URLs completas (como Python)
+    // Mapeamos los resultados para que el frontend reciba la propiedad 'url'
+    // que es idéntica a 'ruta_archivo' (el link de S3)
     const files = result.rows.map(file => ({
       ...file,
-      url: buildFileUrl(req, file.ruta_archivo)
+      url: file.ruta_archivo // Usamos el link directo de la base de datos
     }));
 
+    console.log(` Listando ${files.length} archivos para el usuario ${userId}`);
     return res.status(200).json(files);
 
   } catch (error) {
-    console.error('    Error listando archivos:', error);
-    return res.status(500).json({ 
-      detail: 'Error en el servidor' 
+    console.error(' Error listando archivos:', error);
+    return res.status(500).json({
+      detail: 'Error en el servidor al listar archivos'
     });
   }
 };
+
+
 
 // ============================================
 // OBTENER CONTENIDO DE ARCHIVO (igual que Python)
@@ -504,36 +439,81 @@ const getFileContent = async (req, res) => {
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ 
-        detail: 'Archivo no encontrado' 
-      });
+      return res.status(404).json({ detail: 'Archivo no encontrado' });
     }
 
     const file = result.rows[0];
 
-    if (!file.tipo_archivo.startsWith('text/')) {
-      return res.status(400).json({ 
-        detail: 'El archivo no es de tipo texto' 
-      });
+    // Verificamos si es un archivo de texto o código
+    const esTexto = file.tipo_archivo.startsWith('text/') ||
+      file.nombre_archivo.endsWith('.txt') ||
+      file.nombre_archivo.endsWith('.md');
+
+    if (!esTexto) {
+      return res.status(400).json({ detail: 'El archivo no es de tipo texto' });
     }
 
-    const absolutePath = resolveStoredFilePath(file.ruta_archivo);
-    const content = await fs.readFile(absolutePath, 'utf-8');
+    console.log(`Descargando contenido desde AWS: ${file.ruta_archivo}`);
+
+    // DESCARGA: Obtenemos el contenido directamente desde la URL de AWS S3
+    const response = await axios.get(file.ruta_archivo);
+    const content = response.data;
 
     return res.status(200).json({
       id: file.id,
       nombre: file.nombre_archivo,
-      contenido: content,
+      contenido: typeof content === 'object' ? JSON.stringify(content, null, 2) : content,
       tipo: file.tipo_archivo
     });
 
   } catch (error) {
-    console.error('    Error leyendo archivo:', error);
-    return res.status(500).json({ 
-      detail: 'Error al leer el archivo' 
+    console.error(' Error leyendo archivo desde AWS:', error.message);
+    return res.status(500).json({
+      detail: 'No se pudo obtener el contenido del archivo desde la nube'
     });
   }
 };
+
+
+// ============================================
+// ELIMINAR ARCHIVO
+// ============================================
+const deleteFile = async (req, res) => {
+  try {
+    const { fileId } = req.params;
+
+    console.log(` Intentando eliminar archivo con ID: ${fileId}`);
+
+    // Ejecutamos la eliminación en la base de datos
+    const result = await db.query(
+      'DELETE FROM archivos WHERE id = $1 RETURNING id, nombre_archivo',
+      [fileId]
+    );
+
+    // Si no se eliminó nada, es porque el ID no existe
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        detail: 'El archivo no existe o ya fue eliminado'
+      });
+    }
+
+    const archivoEliminado = result.rows[0];
+    console.log(` Archivo "${archivoEliminado.nombre_archivo}" eliminado de la BD`);
+
+    return res.status(200).json({
+      message: 'Archivo eliminado correctamente',
+      id: archivoEliminado.id
+    });
+
+  } catch (error) {
+    console.error(' Error eliminando archivo:', error);
+    return res.status(500).json({
+      detail: 'Error interno del servidor al intentar eliminar el archivo'
+    });
+  }
+};
+
+
 
 module.exports = {
   registerUser,
@@ -546,5 +526,6 @@ module.exports = {
   deleteTask,
   uploadFile,
   listFilesForUser,
-  getFileContent
+  getFileContent,
+  deleteFile
 };

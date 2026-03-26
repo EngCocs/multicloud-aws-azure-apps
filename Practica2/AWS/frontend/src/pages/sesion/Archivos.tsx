@@ -17,7 +17,7 @@ import {
   FaSpinner
 } from 'react-icons/fa';
 import MenuSesion from '../../components/sesion/MenuSesion';
-import { filesApi, FileMetadata } from '../../services';
+import { filesApi } from '../../services';
 import { useNotification } from '../../components/Notification';
 
 interface ArchivoUI {
@@ -80,6 +80,13 @@ const Archivos: React.FC = () => {
         // Calcular tamaño en formato legible (simulado por ahora)
         const tamaño = Math.floor(Math.random() * 1000) + 500 + ' KB';
 
+        // Usar la URL pública si ya es absoluta, si no, anteponer el dominio local
+        //let url = file.url || file.ruta_archivo;
+        let url = file.ruta_archivo;
+        if (url && !/^https?:\/\//.test(url)) {
+          url = `${url}`;
+        }
+
         return {
           id: file.id.toString(),
           fileId: file.id,
@@ -87,7 +94,7 @@ const Archivos: React.FC = () => {
           tipo: file.tipo_archivo,
           tamaño,
           fechaSubida: file.fecha_carga ? new Date(file.fecha_carga).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-          url: file.url || `http://localhost:8000/${file.ruta_archivo}`,
+          url,
           tipoArchivo
         };
       });
@@ -138,27 +145,51 @@ const Archivos: React.FC = () => {
     setUploadProgress(0);
 
     try {
-      // Subir archivo al backend
+      // Subir archivo a AWS
       const response = await filesApi.upload(
-        parseInt(userId), 
-        file, 
+        parseInt(userId),
+        file,
         (progress) => setUploadProgress(progress)
       );
 
-      console.log('Archivo subido:', response);
+      console.log('Archivo subido a AWS:', response);
 
-      // Recargar la lista de archivos
-      await cargarArchivos();
+      // Determinar tipo para la UI
+      let tipoArchivo: 'imagen' | 'texto' | 'otro' = 'otro';
+      if (file.type.startsWith('image/')) tipoArchivo = 'imagen';
+      else if (file.type === 'text/plain') tipoArchivo = 'texto';
 
-      // Cerrar modal y limpiar
+      // Registrar archivo en la base de datos
+      const registerData = {
+        nombre_archivo: file.name,
+        tipo_archivo: file.type,
+        url: response.url,
+        fecha_carga: new Date().toISOString(),
+      };
+      const regRes = await filesApi.registerFileAWS(parseInt(userId), registerData);
+
+      // Agregar archivo subido a la lista local
+      setArchivos(prev => [
+        {
+          id: regRes.file_id.toString(),
+          fileId: regRes.file_id,
+          nombre: file.name,
+          tipo: file.type,
+          tamaño: Math.round(file.size / 1024) + ' KB',
+          fechaSubida: new Date().toISOString().split('T')[0],
+          url: response.url,
+          tipoArchivo,
+        },
+        ...prev
+      ]);
+
       setShowUploadModal(false);
       setFilePreview(null);
       setSelectedFileName('');
-      
-      showNotification('    Archivo subido exitosamente', 'success');
+      showNotification('Archivo subido y registrado exitosamente', 'success');
     } catch (err) {
       console.error('Error subiendo archivo:', err);
-      showNotification('    Error al subir el archivo', 'error');
+      showNotification('Error al subir el archivo', 'error');
     } finally {
       setUploading(false);
       setUploadProgress(0);

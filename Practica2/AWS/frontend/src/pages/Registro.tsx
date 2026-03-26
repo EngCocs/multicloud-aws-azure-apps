@@ -11,7 +11,8 @@ import {
 } from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 import MenuPrincipal from '../components/MenuPrincipal';
-import { authApi } from '../services';
+//import { authApi } from '../services';
+import { authApi, uploadProfileImageToAWS } from '../services/api/endpoints/auth';
 import { useNotification } from '../components/Notification';
 
 const Registro: React.FC = () => {
@@ -108,67 +109,62 @@ const Registro: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!validateForm()) {
-      return;
-    }
+    if (!validateForm()) return;
     
     setIsLoading(true);
     setError(null);
 
     try {
-      // 1. Registrar usuario
-      console.log('Registrando usuario:', {
+      let awsImageUrl = '';
+
+      // PASO 1: Si hay una imagen, subirla PRIMERO a AWS
+      if (selectedFile) {
+        setUploadingImage(true);
+        try {
+          showNotification('Subiendo foto de perfil a AWS...', 'info', 2000);
+          
+          const uploadRes = await uploadProfileImageToAWS(selectedFile, (progress) => {
+            console.log('Progreso AWS:', progress);
+          });
+          
+          awsImageUrl = uploadRes.url; // URL pública de S3
+          console.log('✅ Foto subida a AWS:', awsImageUrl);
+        } catch (uploadError) {
+          throw new Error('No se pudo subir la imagen a Amazon S3. El registro se canceló.');
+        } finally {
+          setUploadingImage(false);
+        }
+      }
+
+      // PASO 2: Registrar usuario en el backend con la URL de AWS
+      console.log('Enviando datos al backend:', {
         username: formData.username,
-        email: formData.email
+        profile_image_url: awsImageUrl
       });
       
       const response = await authApi.register({
         username: formData.username,
         email: formData.email,
         password: formData.password,
+        profile_image_url: awsImageUrl, // <--- Enviamos la URL aquí
       });
 
-      console.log('Respuesta del registro:', response);
+      showNotification('¡Registro exitoso!', 'success');
       
-      showNotification(' ¡Registro exitoso!', 'success');
-      
-      // Guardar datos básicos en localStorage
+      // Guardar datos en localStorage si es necesario
       if (response.user_id) {
         localStorage.setItem('userId', response.user_id.toString());
-        localStorage.setItem('username', response.username || formData.username);
+        localStorage.setItem('username', formData.username);
       }
 
-      // 2. Si hay imagen seleccionada y tenemos user_id, subirla
-      if (selectedFile && response.user_id) {
-        setUploadingImage(true);
-        try {
-          showNotification('Subiendo foto de perfil...', 'info', 2000);
-          
-          await authApi.uploadProfileImage(
-            response.user_id, 
-            selectedFile, 
-            (progress) => {
-              console.log('Progreso de subida:', progress);
-            }
-          );
-          
-          
-        } catch (uploadError) {
-          console.error('Error subiendo imagen:', uploadError);
-          showNotification('⚠️ Usuario creado pero hubo un error con la foto', 'warning');
-        } finally {
-          setUploadingImage(false);
-        }
-      }
-
-      // 3. Redirigir al login después de 2.5 segundos
+      // Redirigir al login
       setTimeout(() => {
         navigate('/login');
-      }, 2500);
+      }, 2000);
       
     } catch (error) {
-      console.error('Error en registro:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Error al registrar usuario';
+      console.error('Error en proceso:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Error al procesar el registro';
       setError(errorMessage);
       showNotification(errorMessage, 'error');
     } finally {
