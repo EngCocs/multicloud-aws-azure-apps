@@ -33,7 +33,26 @@ La arquitectura en AWS se compone de los siguientes servicios organizados en cap
 
 Amazon S3 (Bucket Estático): Se aloja la aplicación web estática en un bucket con hosting habilitado.
 
-Nombre del bucket: practica2Semi1A1s2026paginawebg6
+Nombre del bucket: practica2semi1a1s2026paginawebg6
+
+![S3](img/1.png)
+
+Estas son las políticas de acceso público para el bucket S3 del frontend:
+
+```json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "PublicReadGetObject",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::practica2semi1a1s2026paginawebg6/*"
+        }
+    ]
+}
+```
 
 **Capa de Lógica de Negocio (Backend)**
 
@@ -43,15 +62,21 @@ EC2 Node.js: Contiene el servidor backend desarrollado en Node.js.
 
 EC2 Python: Contiene el servidor backend desarrollado en Python.
 
+![EC2](img/4.png)
+
 Elastic Load Balancer (ELB): Distribuye el tráfico entrante entre las dos instancias EC2, eliminando el punto único de falla.
+
+![ELB](img/5.png)
 
 **Capa de Datos**
 
 Amazon RDS: Base de datos relacional que almacena usuarios, tareas y URLs de archivos.
 
+![RDS](img/6.png)
+
 Amazon S3 (Bucket de Archivos): Almacena los archivos subidos por los usuarios (imágenes, textos). Cada archivo es público y accesible mediante URL.
 
-Nombre del bucket: practica2semi1A1s2026Archivosg6
+![S3](img/3.png)
 
 **Capa Serverless**
 
@@ -61,13 +86,29 @@ uploadImage: Maneja la subida de imágenes al bucket S3.
 
 uploadTextFile: Maneja la subida de archivos de texto.
 
+![lambda](img/7.png)
+
+Conexion de imagenes:
+
+![lambda](img/8.png)
+
+Conexion de archivos de texto:
+
+![lambda](img/9.png)
+
 API Gateway: Expone endpoints REST para invocar las funciones Lambda desde el frontend.
+
+![lambda](img/10.png)
 
 **Seguridad**
 
 IAM: Se crearon usuarios específicos con políticas limitadas para EC2, S3, RDS y Lambda, aplicando el principio de mínimo privilegio.
 
-Grupos de Seguridad: Las instancias EC2 tienen reglas de firewall que solo permiten tráfico en los puertos necesarios (ej. 80/443 para HTTP/HTTPS y puerto del backend).
+![lambda](img/14.png)
+
+Grupos de Seguridad: Las instancias EC2 tienen reglas de firewall que solo permiten tráfico en los puertos necesarios (80/443 para HTTP/HTTPS y puerto del backend el 8000).
+
+![lambda](img/11.png)
 
 **Flujo de comunicación:**
 
@@ -143,34 +184,69 @@ Para archivos, el frontend se comunica con Azure API Management, que redirige a 
 
 **Politica 1**
 
-```json
-aqui pegan el json de la politica
-```
+Estas son las politicas de acceso para el Usuario 1, que tiene permisos limitados para interactuar con los servicios necesarios para el funcionamiento de la aplicación:
+
+![lambda](img/16.png)
 
 ### 3. Servicios utilizados
-
+Esta sección detalla los servicios específicos utilizados en cada plataforma, describiendo su función dentro de la arquitectura y cómo se integran para lograr el objetivo de la aplicación.
 
 #### 3.1 **AWS**
 
 ##### 3.1.1 Bucket S3 (Frontend)
+El bucket S3 se configuró para alojar la aplicación web estática. Se habilitó la opción de "Static Website Hosting" y se aplicaron políticas de acceso público para permitir que los usuarios puedan acceder al sitio web sin autenticación.
+
+![S3](img/1.png)
+
+Los archivos compilados del frontend (HTML, CSS, JS) se subieron a este bucket, y se configuró el bucket para que sirva estos archivos como un sitio web estático. Esto permite que los usuarios puedan acceder a la aplicación simplemente ingresando la URL del bucket.
+
+![S3](img/2.png)
 
 ##### 3.1.2 Bucket S3 (Archivos)
+El segundo bucket S3 se utilizó para almacenar los archivos subidos por los usuarios, como imágenes y archivos de texto. Cada archivo subido es público y accesible mediante una URL única.
+
+![S3](img/3.png)
+
+Para alojar los archivos se crearon dos carpetas dentro del bucket: "images" para las imágenes y "files" para los archivos de texto. Esto ayuda a organizar los archivos y facilita su gestión.
+
+Las politicas utilizadas para este bucket permiten que cualquier usuario pueda subir archivos, pero solo los usuarios autorizados pueden eliminar o modificar los archivos existentes, aplicando el principio de mínimo privilegio.
+
+```json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "AllowPublicRead",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::practica2semi1b1s2026archivosg6/*"
+        }
+    ]
+}
+```
+
 
 ##### 3.1.3 IAM (Usuarios y Políticas)
+En AWS IAM se crearon usuarios específicos para cada componente de la arquitectura, con políticas de acceso limitadas según el principio de mínimo privilegio.
+
+![lambda](img/15.png)
 
 ##### 3.1.4 EC2 (Node.js)
+Está instancia EC2 aloja el servidor backend desarrollado en Node.js. Se configuró con las dependencias necesarias para ejecutar la aplicación, como Node.js, npm y cualquier otra librería requerida.
+
+![ec2](img/12.png)
 
 ##### 3.1.5 EC2 (Python)
+Esta instancia EC2 aloja el servidor backend desarrollado en Python. Se configuró con Python, pip y las librerías necesarias para ejecutar la aplicación.
+
+![ec2](img/13.png)
 
 ##### 3.1.6 Elastic Load Balancer (ELB)
+El ELB se configuró para distribuir el tráfico entrante entre las dos instancias EC2 (Node.js y Python). Esto asegura que si una instancia falla, la otra puede seguir atendiendo las solicitudes, mejorando la disponibilidad de la aplicación.
 
-##### 3.1.7 Grupos de Seguridad
+![ELB](img/5.png)
 
-##### 3.1.8 RDS (Base de Datos)
-
-##### 3.1.9 Lambda (Serverless)
-
-##### 3.1.10 API Gateway
 
 #### 3.2 **Microsoft Azure**
 
