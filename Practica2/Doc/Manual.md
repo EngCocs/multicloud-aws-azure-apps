@@ -265,30 +265,6 @@ El ELB se configuró para distribuir el tráfico entrante entre las dos instanci
 ![ELB](img/5.png)
 
 
-#### 3.2 **Microsoft Azure**
-
-##### 3.2.1 Blob Storage (Frontend)
-
-##### 3.2.2 Blob Storage (Archivos)
-
-##### 3.2.3 Managed Identities / Azure AD
-
-##### 3.2.4 Virtual Machine (Node.js)
-
-##### 3.2.5 Virtual Machine (Python)
-
-##### 3.2.6 Azure Load Balancer
-
-##### 3.2.7 Network Security Groups (NSG)
-
-##### 3.2.8 Azure SQL Database
-
-##### 3.2.9 Azure Functions (Serverless)
-
-##### 3.2.10 API Management
-
-
-
 
 #### 4. Conclusión: Diferencias entre AWS y Microsoft Azure
 
