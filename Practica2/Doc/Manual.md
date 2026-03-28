@@ -132,6 +132,10 @@ Azure Blob Storage (Contenedor Estático): Se aloja la misma aplicación web est
 
 Nombre del contenedor: practica2Semi1A1s2026paginawebg6
 
+![lambda](img/a.png)
+
+![lambda](img/c.png)
+
 **Capa de Lógica de Negocio (Backend)**
 
 2 máquinas virtuales (Azure VM):
@@ -140,7 +144,12 @@ VM Node.js: Servidor backend en Node.js.
 
 VM Python: Servidor backend en Python.
 
+![lambda](img/e.png)
+
+
 Azure Load Balancer: Distribuye el tráfico entre las dos VMs, asegurando alta disponibilidad.
+
+![lambda](img/f.png)
 
 **Capa de Datos**
 
@@ -150,15 +159,23 @@ Azure Blob Storage (Contenedor de Archivos): Almacena los archivos subidos por l
 
 Nombre del contenedor: practica2semi1A1s2026Archivosg6
 
+![lambda](img/b.png)
+
 **Capa Serverless**
 
 Azure Functions: Funciones serverless que gestionan la carga de archivos.
+
+![lambda](img/g.png)
 
 UploadImage: Función en Python/C# para subir imágenes.
 
 UploadTextFile: Función para subir archivos de texto.
 
+![lambda](img/h.png)
+
 Azure API Management: Expone y gestiona los endpoints de las Azure Functions, proporcionando capa de seguridad, throttling y documentación.
+![lambda](img/j.png)
+
 
 **Seguridad**
 
