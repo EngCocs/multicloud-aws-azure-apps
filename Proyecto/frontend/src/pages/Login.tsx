@@ -1,14 +1,19 @@
 // src/pages/Login.tsx
+// Solo modifica el campo para que sea específicamente email
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogIn, Mail, Lock, Eye, EyeOff, Users, MessageCircle, Share2 } from 'lucide-react';
+import { LogIn, Mail, Lock, Eye, EyeOff, Users, MessageCircle, Share2, AlertCircle } from 'lucide-react';
 import MenuPrincipal from '../components/Principal/MenuPrincipal';
+import { useAuth } from '../contexts/AuthContext';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [formData, setFormData] = useState({
-    email: '',
+    email: '',  // Usamos email
     password: '',
     rememberMe: false
   });
@@ -19,11 +24,31 @@ const Login: React.FC = () => {
       ...formData,
       [name]: type === 'checkbox' ? checked : value
     });
+    setError('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Login data:', formData);
+    setError('');
+    setLoading(true);
+
+    try {
+      // Enviamos el email como username (el backend acepta email o username)
+      await login(formData.email, formData.password);
+      
+      if (formData.rememberMe) {
+        localStorage.setItem('rememberMe', 'true');
+      } else {
+        localStorage.removeItem('rememberMe');
+      }
+      
+      // La redirección ahora se maneja en el AuthContext
+    } catch (err) {
+      console.error('Error en login:', err);
+      setError(err instanceof Error ? err.message : 'Error al iniciar sesión. Verifica tus credenciales.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -37,10 +62,8 @@ const Login: React.FC = () => {
             {/* Left column - Iconos animados */}
             <div className="mb-12 md:mb-0 md:w-8/12 lg:w-6/12">
               <div className="relative">
-                {/* Efecto de fondo */}
                 <div className="absolute inset-0 bg-gradient-to-r from-red-600 to-orange-600 rounded-3xl filter blur-3xl opacity-20 animate-pulse"></div>
                 
-                {/* Contenedor de iconos */}
                 <div className="relative bg-black/40 backdrop-blur-sm border border-red-500/20 rounded-3xl p-12">
                   <div className="grid grid-cols-2 gap-8">
                     <div className="text-center animate-float">
@@ -91,6 +114,13 @@ const Login: React.FC = () => {
                   <p className="text-gray-400 text-sm mt-2">Accede a tu cuenta Semi-Social</p>
                 </div>
 
+                {error && (
+                  <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg flex items-start space-x-2">
+                    <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+                    <p className="text-red-300 text-sm">{error}</p>
+                  </div>
+                )}
+
                 <form onSubmit={handleSubmit}>
                   <div className="relative mb-6">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-red-400" />
@@ -102,6 +132,7 @@ const Login: React.FC = () => {
                       className="w-full pl-10 pr-3 py-3 bg-black/50 border border-red-500/30 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition"
                       placeholder="correo@ejemplo.com"
                       required
+                      disabled={loading}
                     />
                   </div>
 
@@ -115,6 +146,7 @@ const Login: React.FC = () => {
                       className="w-full pl-10 pr-10 py-3 bg-black/50 border border-red-500/30 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition"
                       placeholder="Contraseña"
                       required
+                      disabled={loading}
                     />
                     <button
                       type="button"
@@ -133,22 +165,32 @@ const Login: React.FC = () => {
                         checked={formData.rememberMe}
                         onChange={handleChange}
                         className="w-4 h-4 bg-black border border-red-500/30 rounded checked:bg-red-600 checked:border-red-600 focus:ring-red-500"
+                        disabled={loading}
                       />
                       <span className="text-sm text-gray-400">Recordarme</span>
                     </label>
-                    <a
-                      href="#"
+                    <button
+                      type="button"
+                      onClick={() => navigate('/forgot-password')}
                       className="text-sm text-red-500 hover:text-red-400 transition hover:drop-shadow-[0_0_4px_rgba(239,68,68,0.5)]"
                     >
                       ¿Olvidaste tu contraseña?
-                    </a>
+                    </button>
                   </div>
 
                   <button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white py-3 rounded-lg font-semibold transition transform hover:scale-[1.02] shadow-lg shadow-red-600/30"
+                    disabled={loading}
+                    className="w-full bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white py-3 rounded-lg font-semibold transition transform hover:scale-[1.02] shadow-lg shadow-red-600/30 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Iniciar Sesión
+                    {loading ? (
+                      <div className="flex items-center justify-center gap-2">
+                        <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+                        Iniciando sesión...
+                      </div>
+                    ) : (
+                      'Iniciar Sesión'
+                    )}
                   </button>
 
                   <p className="text-center text-gray-400 text-sm mt-6">
@@ -157,6 +199,7 @@ const Login: React.FC = () => {
                       type="button"
                       onClick={() => navigate('/registro')}
                       className="text-red-500 hover:text-red-400 font-semibold transition"
+                      disabled={loading}
                     >
                       Regístrate aquí
                     </button>

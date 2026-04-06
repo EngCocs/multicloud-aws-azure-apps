@@ -1,11 +1,11 @@
 // src/components/Users/ModalCrearPublicacion.tsx
 import React, { useState, useRef } from 'react';
-import { X, Upload, Camera, Image as ImageIcon } from 'lucide-react';
+import { X, ImageIcon, Tag, X as XIcon } from 'lucide-react';
 
 interface ModalCrearPublicacionProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (imagen: File, descripcion: string) => void;
+  onCreate: (imagen: File, descripcion: string, etiquetas: string[]) => void;
 }
 
 const ModalCrearPublicacion: React.FC<ModalCrearPublicacionProps> = ({
@@ -16,6 +16,8 @@ const ModalCrearPublicacion: React.FC<ModalCrearPublicacionProps> = ({
   const [descripcion, setDescripcion] = useState('');
   const [imagen, setImagen] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [etiquetas, setEtiquetas] = useState<string[]>([]);
+  const [etiquetaActual, setEtiquetaActual] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -38,15 +40,37 @@ const ModalCrearPublicacion: React.FC<ModalCrearPublicacionProps> = ({
     }
   };
 
+  const handleAgregarEtiqueta = () => {
+    const etiquetaTrim = etiquetaActual.trim().toLowerCase();
+    if (etiquetaTrim && !etiquetas.includes(etiquetaTrim) && etiquetas.length < 10) {
+      setEtiquetas([...etiquetas, etiquetaTrim]);
+      setEtiquetaActual('');
+    }
+  };
+
+  const handleEliminarEtiqueta = (etiquetaAEliminar: string) => {
+    setEtiquetas(etiquetas.filter(et => et !== etiquetaAEliminar));
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleAgregarEtiqueta();
+    }
+  };
+
   const handleSubmit = () => {
     if (!imagen) {
       alert('Debes seleccionar una imagen');
       return;
     }
-    onCreate(imagen, descripcion);
+    onCreate(imagen, descripcion, etiquetas);
+    // Resetear formulario
     setDescripcion('');
     setImagen(null);
     setPreview(null);
+    setEtiquetas([]);
+    setEtiquetaActual('');
     onClose();
   };
 
@@ -54,9 +78,9 @@ const ModalCrearPublicacion: React.FC<ModalCrearPublicacionProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-      <div className="bg-gradient-to-br from-black to-red-950/50 rounded-xl border border-red-500/30 max-w-lg w-full">
+      <div className="bg-gradient-to-br from-black to-red-950/50 rounded-xl border border-red-500/30 max-w-lg w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-red-500/30">
+        <div className="flex items-center justify-between p-4 border-b border-red-500/30 sticky top-0 bg-black/90">
           <h3 className="text-white font-semibold">Crear publicación</h3>
           <button
             onClick={onClose}
@@ -106,8 +130,52 @@ const ModalCrearPublicacion: React.FC<ModalCrearPublicacionProps> = ({
             />
           </div>
 
+          {/* Etiquetas */}
+          <div className="mb-4">
+            <label className="block text-gray-300 text-sm mb-2">
+              <Tag className="w-4 h-4 inline mr-1" />
+              Etiquetas (opcional)
+            </label>
+            <div className="flex flex-wrap gap-2 mb-2">
+              {etiquetas.map((etiqueta) => (
+                <span
+                  key={etiqueta}
+                  className="inline-flex items-center gap-1 bg-red-600/20 text-red-300 px-2 py-1 rounded-full text-sm"
+                >
+                  #{etiqueta}
+                  <button
+                    onClick={() => handleEliminarEtiqueta(etiqueta)}
+                    className="hover:text-red-400"
+                  >
+                    <XIcon className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={etiquetaActual}
+                onChange={(e) => setEtiquetaActual(e.target.value)}
+                onKeyPress={handleKeyPress}
+                placeholder="Ej: tecnologia, programacion, usac"
+                className="flex-1 px-3 py-2 bg-black/50 border border-red-500/30 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-red-500 text-sm"
+              />
+              <button
+                onClick={handleAgregarEtiqueta}
+                disabled={!etiquetaActual.trim() || etiquetas.length >= 10}
+                className="px-3 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-300 rounded-lg transition disabled:opacity-50 text-sm"
+              >
+                Agregar
+              </button>
+            </div>
+            <p className="text-gray-500 text-xs mt-1">
+              Presiona Enter para agregar. Máximo 10 etiquetas.
+            </p>
+          </div>
+
           {/* Botones */}
-          <div className="flex justify-end space-x-3">
+          <div className="flex justify-end space-x-3 mt-6">
             <button
               onClick={onClose}
               className="px-4 py-2 bg-black/50 hover:bg-red-950/50 text-white rounded-lg transition border border-red-500/30"

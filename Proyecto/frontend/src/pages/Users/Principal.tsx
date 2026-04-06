@@ -1,29 +1,14 @@
 // src/pages/Users/Principal.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PlusCircle, Sparkles, Bot, X, Send } from 'lucide-react';
 import MenuUsuario from '../../components/Users/MenuUsuario';
 import PublicacionCard from '../../components/Users/PublicacionCard';
 import FiltrosPublicaciones from '../../components/Users/FiltrosPublicaciones';
 import ModalCrearPublicacion from '../../components/Users/ModalCrearPublicacion';
-
-interface Publicacion {
-  id: string;
-  usuario: string;
-  fotoPerfil: string;
-  imagen: string;
-  descripcion: string;
-  fecha: string;
-  etiquetas: string[];
-  comentarios: Comentario[];
-}
-
-interface Comentario {
-  id: string;
-  usuario: string;
-  texto: string;
-  fecha: string;
-}
+import publicacionesService from '../../services/publicaciones';
+import type { Publicacion, Comentario } from '../../services/publicaciones';
+import { authService } from '../../services/auth.service';
 
 const Principal: React.FC = () => {
   const navigate = useNavigate();
@@ -35,36 +20,145 @@ const Principal: React.FC = () => {
     { tipo: 'bot', mensaje: '¡Hola! Soy el asistente virtual de la Facultad de Ingeniería. ¿En qué puedo ayudarte?' }
   ]);
 
-  // Datos de ejemplo - Reemplazar con datos reales de la API
-  const [publicaciones, setPublicaciones] = useState<Publicacion[]>([
-    {
-      id: '1',
-      usuario: 'Ana García',
-      fotoPerfil: 'https://via.placeholder.com/40',
-      imagen: 'https://via.placeholder.com/600x400',
-      descripcion: '¡Hermoso día para programar! ☀️',
-      fecha: new Date().toISOString(),
-      etiquetas: ['programacion', 'desarrollo', 'tecnologia'],
-      comentarios: [
-        {
-          id: 'c1',
-          usuario: 'Carlos López',
-          texto: '¡Qué buena vibra!',
-          fecha: new Date().toISOString()
-        }
-      ]
-    },
-    {
-      id: '2',
-      usuario: 'María Pérez',
-      fotoPerfil: 'https://via.placeholder.com/40',
-      imagen: 'https://via.placeholder.com/600x400',
-      descripcion: 'Nuevo proyecto en AWS',
-      fecha: new Date().toISOString(),
-      etiquetas: ['aws', 'cloud', 'tecnologia'],
-      comentarios: []
+  // Estados para datos reales
+  const [publicaciones, setPublicaciones] = useState<Publicacion[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [usuarioActual, setUsuarioActual] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Obtener usuario actual del authService
+  useEffect(() => {
+    const userId = authService.getCurrentUserId();
+    const username = authService.getCurrentUsername();
+    
+    if (userId) {
+      setUsuarioActual({
+        usuario_id: parseInt(userId),
+        username: username
+      });
+    } else {
+      navigate('/login');
     }
-  ]);
+  }, [navigate]);
+
+  // Cargar publicaciones al iniciar
+  useEffect(() => {
+    if (usuarioActual?.usuario_id) {
+      cargarPublicaciones();
+    }
+  }, [usuarioActual]);
+
+  // Cargar publicaciones del feed (propias + de amigos)
+  const cargarPublicaciones = async () => {
+    if (!usuarioActual?.usuario_id) return;
+    
+    setCargando(true);
+    setError(null);
+    try {
+      // Usar obtenerFeed en lugar de obtenerPublicaciones
+      const data = await publicacionesService.obtenerFeed(usuarioActual.usuario_id);
+      
+      // Si no hay datos o es un array vacío
+      if (!data || data.length === 0) {
+        setPublicaciones([]);
+        setCargando(false);
+        return;
+      }
+      
+      setPublicaciones(data);
+    } catch (err: any) {
+      console.error('Error cargando publicaciones:', err);
+      setError(err.message || 'Error al cargar las publicaciones');
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  const subirImagen = async (imagen: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('foto', imagen);
+    
+    const response = await fetch('http://localhost:5000/api/upload/foto-perfil', {
+      method: 'POST',
+      body: formData,
+    });
+    
+    if (!response.ok) throw new Error('Error subiendo imagen');
+    const data = await response.json();
+    return data.url || data.imagen_url || `http://localhost:5000${data.ruta}`;
+  };
+
+  const handleCrearPublicacion = async (imagen: File, descripcion: string, etiquetas: string[]) => {
+    if (!usuarioActual?.usuario_id) return;
+
+    try {
+      const imagenUrl = await subirImagen(imagen);
+      
+      await publicacionesService.crearPublicacion({
+        usuario_id: usuarioActual.usuario_id,
+        imagen_url: imagenUrl,
+        descripcion: descripcion,
+        etiquetas: etiquetas
+      });
+      
+      await cargarPublicaciones();
+      setShowModal(false);
+    } catch (error) {
+      console.error('Error creando publicación:', error);
+      alert('Error al crear la publicación');
+    }
+  };
+
+  const handleLike = async (publicacionId: string) => {
+    console.log('Like en publicación:', publicacionId);
+  };
+
+  const handleComment = async (publicacionId: string, texto: string) => {
+    if (!usuarioActual?.usuario_id) return;
+    
+    try {
+      await publicacionesService.agregarComentario(parseInt(publicacionId), {
+        usuario_id: usuarioActual.usuario_id,
+        contenido: texto
+      });
+      
+      await cargarPublicaciones();
+    } catch (error) {
+      console.error('Error agregando comentario:', error);
+      alert('Error al agregar comentario');
+    }
+  };
+
+  const handleTranslate = (texto: string, idioma: string) => {
+    console.log('Traducir:', texto, 'a', idioma);
+  };
+
+  const handleFiltrarPorEtiqueta = async (etiqueta: string) => {
+    setFiltroSeleccionado(etiqueta);
+    
+    if (etiqueta === 'Todos') {
+      await cargarPublicaciones();
+    } else {
+      setCargando(true);
+      try {
+        const filtradas = await publicacionesService.filtrarPublicacionesPorEtiqueta(etiqueta);
+        setPublicaciones(filtradas);
+      } catch (error) {
+        console.error('Error filtrando:', error);
+      } finally {
+        setCargando(false);
+      }
+    }
+  };
+
+  const todasEtiquetas = Array.from(
+    new Set(publicaciones.flatMap(p => p.etiquetas || []))
+  );
+
+  const handleLogout = () => {
+    authService.logout();
+    navigate('/');
+  };
 
   // Preguntas frecuentes para el chatbot
   const preguntasFrecuentes = [
@@ -77,15 +171,9 @@ const Principal: React.FC = () => {
 
   const handleEnviarMensaje = () => {
     if (!mensajeChatbot.trim()) return;
-
-    // Agregar mensaje del usuario
     setConversacion(prev => [...prev, { tipo: 'user', mensaje: mensajeChatbot }]);
-
-    // Simular respuesta del bot (esto luego se conectará con Lex)
     setTimeout(() => {
       let respuesta = 'Lo siento, no tengo información sobre eso. ¿Podrías preguntar algo relacionado con la facultad?';
-      
-      // Buscar respuesta en preguntas frecuentes
       const preguntaLower = mensajeChatbot.toLowerCase();
       for (const item of preguntasFrecuentes) {
         if (preguntaLower.includes(item.pregunta.toLowerCase().replace('¿', '').replace('?', ''))) {
@@ -93,27 +181,8 @@ const Principal: React.FC = () => {
           break;
         }
       }
-
-      // Respuestas adicionales por palabras clave
-      if (preguntaLower.includes('horario') || preguntaLower.includes('horarios')) {
-        respuesta = 'El horario de atención de la facultad es de lunes a viernes de 8:00 a 18:00 horas.';
-      } else if (preguntaLower.includes('ubicación') || preguntaLower.includes('donde queda')) {
-        respuesta = 'La Facultad de Ingeniería está ubicada en la zona 12, Ciudad Universitaria, edificio T-4.';
-      } else if (preguntaLower.includes('dpi') || preguntaLower.includes('carnet')) {
-        respuesta = 'Para trámites académicos necesitas presentar tu carnet de estudiante o DPI vigente.';
-      } else if (preguntaLower.includes('pensum') || preguntaLower.includes('materias')) {
-        respuesta = 'El pensum de cada carrera está disponible en: ingenieria.usac.edu.gt/pensum';
-      } else if (preguntaLower.includes('beca') || preguntaLower.includes('becas')) {
-        respuesta = 'Las becas se gestionan en el Departamento de Bienestar Estudiantil, edificio T-8.';
-      } else if (preguntaLower.includes('laboratorio') || preguntaLower.includes('lab')) {
-        respuesta = 'Los laboratorios están abiertos de 7:00 a 20:00 horas. Debes reservar con anticipación.';
-      } else if (preguntaLower.includes('catedrático') || preguntaLower.includes('profesor')) {
-        respuesta = 'Los horarios de consulta con catedráticos se publican en la cartelera de cada departamento.';
-      }
-
       setConversacion(prev => [...prev, { tipo: 'bot', mensaje: respuesta }]);
     }, 500);
-
     setMensajeChatbot('');
   };
 
@@ -122,44 +191,24 @@ const Principal: React.FC = () => {
     setTimeout(() => handleEnviarMensaje(), 100);
   };
 
-  // Obtener todas las etiquetas únicas
-  const todasEtiquetas = Array.from(
-    new Set(publicaciones.flatMap(p => p.etiquetas))
-  );
-
-  // Filtrar publicaciones por etiqueta
-  const publicacionesFiltradas = filtroSeleccionado === 'Todos'
-    ? publicaciones
-    : publicaciones.filter(p => p.etiquetas.includes(filtroSeleccionado));
-
-  const handleLogout = () => {
-    navigate('/');
-  };
-
-  const handleLike = (id: string) => {
-    console.log('Like en publicación:', id);
-  };
-
-  const handleComment = (id: string, texto: string) => {
-    console.log('Comentario en publicación:', id, texto);
-  };
-
-  const handleTranslate = (texto: string, idioma: string) => {
-    console.log('Traducir:', texto, 'a', idioma);
-  };
-
-  const handleCreatePublicacion = (imagen: File, descripcion: string) => {
-    console.log('Nueva publicación:', imagen, descripcion);
-  };
+  if (cargando && publicaciones.length === 0) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-black via-black to-red-950/30 flex items-center justify-center">
+        <div className="text-white text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-red-500 mx-auto mb-4"></div>
+          <p>Cargando publicaciones...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-black via-black to-red-950/30">
       <MenuUsuario onLogout={handleLogout} />
       
-      {/* Contenido principal */}
       <div className="ml-64">
         <div className="container mx-auto px-6 py-8">
-          {/* Header con botón de Lex */}
+          {/* Header */}
           <div className="flex items-center justify-between mb-8">
             <div>
               <h1 className="text-2xl font-bold text-white">Inicio</h1>
@@ -167,7 +216,6 @@ const Principal: React.FC = () => {
             </div>
             
             <div className="flex space-x-3">
-              {/* Botón de Amazon Lex */}
               <button
                 onClick={() => setShowChatbot(true)}
                 className="flex items-center space-x-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-4 py-2 rounded-lg transition shadow-lg shadow-purple-600/30"
@@ -187,33 +235,59 @@ const Principal: React.FC = () => {
           </div>
 
           {/* Filtros */}
-          <FiltrosPublicaciones
-            etiquetas={todasEtiquetas}
-            filtroSeleccionado={filtroSeleccionado}
-            onFiltroChange={setFiltroSeleccionado}
-          />
+          {todasEtiquetas.length > 0 && (
+            <FiltrosPublicaciones
+              etiquetas={todasEtiquetas}
+              filtroSeleccionado={filtroSeleccionado}
+              onFiltroChange={handleFiltrarPorEtiqueta}
+            />
+          )}
+
+          {/* Error */}
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/50 rounded-lg p-4 mb-6">
+              <p className="text-red-400">{error}</p>
+              <button 
+                onClick={cargarPublicaciones}
+                className="mt-2 text-red-400 hover:text-red-300 text-sm"
+              >
+                Intentar nuevamente
+              </button>
+            </div>
+          )}
 
           {/* Publicaciones */}
           <div className="space-y-6">
-            {publicacionesFiltradas.length === 0 ? (
+            {publicaciones.length === 0 && !cargando ? (
               <div className="text-center py-12">
                 <Sparkles className="w-12 h-12 text-gray-600 mx-auto mb-3" />
-                <p className="text-gray-400">No hay publicaciones con esta etiqueta</p>
+                <p className="text-gray-400">No hay publicaciones para mostrar</p>
+                <button
+                  onClick={() => setShowModal(true)}
+                  className="mt-4 text-red-400 hover:text-red-300"
+                >
+                  ¡Sé el primero en publicar!
+                </button>
               </div>
             ) : (
-              publicacionesFiltradas.map((publicacion) => (
+              publicaciones.map((publicacion) => (
                 <PublicacionCard
-                  key={publicacion.id}
-                  id={publicacion.id}
-                  usuario={publicacion.usuario}
-                  fotoPerfil={publicacion.fotoPerfil}
-                  imagen={publicacion.imagen}
-                  descripcion={publicacion.descripcion}
-                  fecha={publicacion.fecha}
-                  etiquetas={publicacion.etiquetas}
-                  comentarios={publicacion.comentarios}
-                  onLike={handleLike}
-                  onComment={handleComment}
+                  key={publicacion.publicacion_id}
+                  id={publicacion.publicacion_id.toString()}
+                  usuario={publicacion.usuario_nombre || `Usuario ${publicacion.usuario_id}`}
+                  fotoPerfil={publicacion.usuario_foto || 'https://via.placeholder.com/40'}
+                  imagen={publicacion.imagen_url}
+                  descripcion={publicacion.descripcion || ''}
+                  fecha={publicacion.fecha_publicacion}
+                  etiquetas={publicacion.etiquetas || []}
+                  comentarios={(publicacion.comentarios || []).map(c => ({
+                    id: c.comentario_id.toString(),
+                    usuario: c.usuario_nombre || `Usuario ${c.usuario_id}`,
+                    texto: c.contenido,
+                    fecha: c.fecha_comentario
+                  }))}
+                  onLike={() => handleLike(publicacion.publicacion_id.toString())}
+                  onComment={(texto) => handleComment(publicacion.publicacion_id.toString(), texto)}
                   onTranslate={handleTranslate}
                 />
               ))
@@ -222,11 +296,10 @@ const Principal: React.FC = () => {
         </div>
       </div>
 
-      {/* Modal de Amazon Lex - Chatbot */}
+      {/* Modal de Chatbot */}
       {showChatbot && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
           <div className="bg-gradient-to-br from-black to-purple-950/50 rounded-xl border border-purple-500/30 w-full max-w-md max-h-[600px] flex flex-col">
-            {/* Header */}
             <div className="flex items-center justify-between p-4 border-b border-purple-500/30">
               <div className="flex items-center space-x-2">
                 <div className="w-8 h-8 bg-gradient-to-br from-purple-600 to-pink-600 rounded-lg flex items-center justify-center">
@@ -237,77 +310,41 @@ const Principal: React.FC = () => {
                   <p className="text-gray-400 text-xs">Facultad de Ingeniería</p>
                 </div>
               </div>
-              <button
-                onClick={() => setShowChatbot(false)}
-                className="text-gray-400 hover:text-red-400 transition"
-              >
+              <button onClick={() => setShowChatbot(false)} className="text-gray-400 hover:text-red-400 transition">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Área de mensajes */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {conversacion.map((msg, index) => (
-                <div
-                  key={index}
-                  className={`flex ${msg.tipo === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
+                <div key={index} className={`flex ${msg.tipo === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {msg.tipo === 'bot' && (
                     <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-pink-600 flex items-center justify-center mr-2 flex-shrink-0">
                       <Bot className="w-4 h-4 text-white" />
                     </div>
                   )}
-                  <div
-                    className={`max-w-[80%] rounded-lg p-3 ${
-                      msg.tipo === 'user'
-                        ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white'
-                        : 'bg-black/50 border border-purple-500/30 text-gray-300'
-                    }`}
-                  >
+                  <div className={`max-w-[80%] rounded-lg p-3 ${
+                    msg.tipo === 'user'
+                      ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white'
+                      : 'bg-black/50 border border-purple-500/30 text-gray-300'
+                  }`}>
                     <p className="text-sm">{msg.mensaje}</p>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Preguntas rápidas */}
             <div className="px-4 py-2 border-t border-purple-500/30">
               <p className="text-xs text-gray-400 mb-2">Preguntas frecuentes:</p>
               <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => handleEnviarPreguntaRapida('¿Cuál es el horario de atención?')}
-                  className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition"
-                >
-                  Horario
-                </button>
-                <button
-                  onClick={() => handleEnviarPreguntaRapida('¿Dónde está ubicada la facultad?')}
-                  className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition"
-                >
-                  Ubicación
-                </button>
-                <button
-                  onClick={() => handleEnviarPreguntaRapida('¿Cómo solicito un curso?')}
-                  className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition"
-                >
-                  Inscripciones
-                </button>
-                <button
-                  onClick={() => handleEnviarPreguntaRapida('¿Dónde puedo ver mi pensum?')}
-                  className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition"
-                >
-                  Pensum
-                </button>
-                <button
-                  onClick={() => handleEnviarPreguntaRapida('¿Hay becas disponibles?')}
-                  className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition"
-                >
-                  Becas
-                </button>
+                <button onClick={() => handleEnviarPreguntaRapida('¿Cuál es el horario de atención?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Horario</button>
+                <button onClick={() => handleEnviarPreguntaRapida('¿Dónde está ubicada la facultad?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Ubicación</button>
+                <button onClick={() => handleEnviarPreguntaRapida('¿Cómo solicito un curso?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Inscripciones</button>
+                <button onClick={() => handleEnviarPreguntaRapida('¿Dónde puedo ver mi pensum?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Pensum</button>
+                <button onClick={() => handleEnviarPreguntaRapida('¿Hay becas disponibles?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Becas</button>
               </div>
             </div>
 
-            {/* Input de mensaje */}
             <div className="p-4 border-t border-purple-500/30">
               <div className="flex space-x-2">
                 <input
@@ -318,10 +355,7 @@ const Principal: React.FC = () => {
                   placeholder="Escribe tu pregunta..."
                   className="flex-1 px-4 py-2 bg-black/50 border border-purple-500/30 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                 />
-                <button
-                  onClick={handleEnviarMensaje}
-                  className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white p-2 rounded-lg transition"
-                >
+                <button onClick={handleEnviarMensaje} className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white p-2 rounded-lg transition">
                   <Send className="w-5 h-5" />
                 </button>
               </div>
@@ -334,7 +368,7 @@ const Principal: React.FC = () => {
       <ModalCrearPublicacion
         isOpen={showModal}
         onClose={() => setShowModal(false)}
-        onCreate={handleCreatePublicacion}
+        onCreate={handleCrearPublicacion}
       />
     </div>
   );

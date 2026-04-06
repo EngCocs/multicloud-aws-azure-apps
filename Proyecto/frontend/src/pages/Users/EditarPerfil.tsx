@@ -1,9 +1,11 @@
 // src/pages/Users/EditarPerfil.tsx
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Shield, Camera, Upload, X, Save, Eye, EyeOff } from 'lucide-react';
+import { User, Shield, Camera, Upload, X, Save, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import MenuUsuario from '../../components/Users/MenuUsuario';
 import CameraCapture from '../../components/Camera/CameraCapture';
+import { perfilService } from '../../services/perfil.service';
+import { authService } from '../../services/auth.service';
 
 const EditarPerfil: React.FC = () => {
   const navigate = useNavigate();
@@ -14,17 +16,56 @@ const EditarPerfil: React.FC = () => {
   const [fotoFile, setFotoFile] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
-    nombreCompleto: 'Ana García',
-    dpi: '1234567890123',
+    nombreCompleto: '',
+    dpi: '',
     password: ''
   });
-  const [loading, setLoading] = useState(false);
+  const [usuarioId, setUsuarioId] = useState<number | null>(null);
+
+  // Cargar datos del usuario al iniciar
+  useEffect(() => {
+    cargarPerfil();
+  }, []);
+
+  const cargarPerfil = async () => {
+    const id = authService.getCurrentUserId();
+    if (!id) {
+      navigate('/login');
+      return;
+    }
+
+    setUsuarioId(parseInt(id));
+    setLoading(true);
+    setError('');
+
+    try {
+      const perfil = await perfilService.obtenerPerfil(parseInt(id));
+      
+      setFormData({
+        nombreCompleto: perfil.nombre_completo || '',
+        dpi: perfil.dpi || '',
+        password: ''
+      });
+      
+      if (perfil.foto_perfil_url && perfil.foto_perfil_url !== 'null') {
+        setFotoPreview(perfil.foto_perfil_url);
+      }
+    } catch (err: any) {
+      console.error('Error cargando perfil:', err);
+      setError(err.message || 'Error al cargar el perfil');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
     setError('');
+    setSuccess('');
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -58,7 +99,7 @@ const EditarPerfil: React.FC = () => {
   };
 
   const removeImage = () => {
-    if (fotoPreview) {
+    if (fotoPreview && !fotoPreview.startsWith('http')) {
       URL.revokeObjectURL(fotoPreview);
     }
     setFotoPreview(null);
@@ -78,24 +119,71 @@ const EditarPerfil: React.FC = () => {
       return;
     }
 
-    setLoading(true);
+    if (!usuarioId) {
+      setError('Usuario no identificado');
+      return;
+    }
+
+    setSaving(true);
 
     try {
-      // Aquí irá la lógica para actualizar perfil
-      console.log('Actualizando perfil:', formData, fotoFile);
+      let fotoUrl = '';
+      
+      // Si hay una nueva foto, subirla primero
+      if (fotoFile) {
+        fotoUrl = await perfilService.subirFotoPerfil(fotoFile);
+      }
+
+      // Actualizar perfil
+      const updateData: any = {
+        password: formData.password
+      };
+      
+      if (formData.nombreCompleto) {
+        updateData.nombre_completo = formData.nombreCompleto;
+      }
+      
+      if (formData.dpi) {
+        updateData.dpi = formData.dpi;
+      }
+      
+      if (fotoUrl) {
+        updateData.foto_perfil_url = fotoUrl;
+      }
+
+      await perfilService.actualizarPerfil(usuarioId, updateData);
       
       setSuccess('Perfil actualizado correctamente');
+      
+      // Limpiar contraseña del formulario
+      setFormData(prev => ({ ...prev, password: '' }));
+      
+      // Recargar datos actualizados
+      await cargarPerfil();
+      
       setTimeout(() => setSuccess(''), 3000);
-    } catch (err) {
-      setError('Error al actualizar perfil');
+    } catch (err: any) {
+      console.error('Error actualizando perfil:', err);
+      setError(err.message || 'Error al actualizar perfil');
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
   const handleLogout = () => {
     navigate('/');
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-black via-black to-red-950/30 flex items-center justify-center">
+        <div className="text-white text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-red-500 mx-auto mb-4"></div>
+          <p>Cargando perfil...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-black via-black to-red-950/30">
@@ -118,8 +206,9 @@ const EditarPerfil: React.FC = () => {
 
           {/* Mensajes */}
           {error && (
-            <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg text-red-300 text-sm">
-              {error}
+            <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg flex items-start gap-2">
+              <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+              <p className="text-red-300 text-sm">{error}</p>
             </div>
           )}
           {success && (
@@ -183,6 +272,9 @@ const EditarPerfil: React.FC = () => {
                     onChange={handleFileUpload}
                     className="hidden"
                   />
+                  <p className="text-gray-500 text-xs mt-2">
+                    Formatos permitidos: JPG, PNG. Tamaño máximo: 5MB
+                  </p>
                 </div>
 
                 {/* Nombre completo */}
@@ -206,6 +298,7 @@ const EditarPerfil: React.FC = () => {
                     name="dpi"
                     value={formData.dpi}
                     onChange={handleChange}
+                    maxLength={13}
                     className="w-full pl-10 pr-3 py-3 bg-black/50 border border-red-500/30 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-red-500"
                     placeholder="Número de DPI (13 dígitos)"
                   />
@@ -225,6 +318,7 @@ const EditarPerfil: React.FC = () => {
                     onChange={handleChange}
                     className="w-full pl-10 pr-10 py-3 bg-black/50 border border-red-500/30 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-red-500"
                     placeholder="Contraseña (obligatorio para guardar cambios)"
+                    required
                   />
                   <button
                     type="button"
@@ -238,10 +332,10 @@ const EditarPerfil: React.FC = () => {
                 {/* Botón guardar */}
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={saving}
                   className="w-full bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white py-3 rounded-lg font-semibold transition disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  {loading ? (
+                  {saving ? (
                     <>
                       <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
                       Guardando...

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { UserPlus, User, Mail, Lock, Camera, Shield, Eye, EyeOff, Upload, X } from 'lucide-react';
 import MenuPrincipal from '../components/Principal/MenuPrincipal';
 import CameraCapture from '../components/Camera/CameraCapture';
+import { registroAdapter } from '../services/registro.adapter';
 
 const Registro: React.FC = () => {
   const navigate = useNavigate();
@@ -38,13 +39,11 @@ const Registro: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validar tipo de archivo
     if (!file.type.startsWith('image/')) {
       setFieldErrors(prev => ({ ...prev, fotografia: 'Solo se permiten imágenes' }));
       return;
     }
 
-    // Validar tamaño (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
       setFieldErrors(prev => ({ ...prev, fotografia: 'La imagen no debe exceder 5MB' }));
       return;
@@ -120,10 +119,6 @@ const Registro: React.FC = () => {
       errors.confirmPassword = 'Las contraseñas no coinciden';
     }
     
-    if (!fotoFile) {
-      errors.fotografia = 'La foto de perfil es obligatoria';
-    }
-    
     return errors;
   };
 
@@ -142,25 +137,15 @@ const Registro: React.FC = () => {
     setLoading(true);
 
     try {
-      const form = new FormData();
-      form.append('correo', formData.email);
-      form.append('nombre', formData.nombre);
-      form.append('password', formData.password);
-      form.append('dpi', formData.dpi);
-      if (fotoFile) {
-        form.append('foto', fotoFile);
-      }
-
-      console.log('Enviando datos de registro:', {
-        correo: formData.email,
+      const result = await registroAdapter.adaptAndRegister({
         nombre: formData.nombre,
+        email: formData.email,
         dpi: formData.dpi,
-        tieneFoto: !!fotoFile
+        password: formData.password,
+        foto: fotoFile || undefined,
       });
 
-      // Aquí irá la llamada al servicio de registro
-      // const response = await authService.register(form);
-
+      console.log('Registro exitoso:', result);
       setSuccessMessage('¡Registro exitoso! Redirigiendo al login...');
       
       setTimeout(() => {
@@ -169,7 +154,7 @@ const Registro: React.FC = () => {
 
     } catch (err) {
       console.error('Error en registro:', err);
-      setError('Error al registrar usuario. Intenta de nuevo.');
+      setError(err instanceof Error ? err.message : 'Error al registrar usuario. Intenta de nuevo.');
     } finally {
       setLoading(false);
     }
@@ -179,7 +164,6 @@ const Registro: React.FC = () => {
     <div className="min-h-screen bg-gradient-to-b from-black via-black to-red-950/30">
       <MenuPrincipal />
       
-      {/* Modal de cámara */}
       {showCamera && (
         <CameraCapture
           onCapture={handlePhotoCapture}
@@ -246,7 +230,6 @@ const Registro: React.FC = () => {
                   <p className="text-gray-400 text-sm mt-2">Regístrate gratis en Semi-Social</p>
                 </div>
 
-                {/* Mensajes de error/success */}
                 {error && (
                   <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg text-red-300 text-sm">
                     {error}
@@ -261,9 +244,8 @@ const Registro: React.FC = () => {
                 <form onSubmit={handleSubmit}>
                   {/* Foto de perfil */}
                   <div className="mb-6">
-                    <label className="block text-gray-300 text-sm mb-2">Foto de perfil</label>
+                    <label className="block text-gray-300 text-sm mb-2">Foto de perfil (opcional)</label>
                     <div className="flex items-center gap-4">
-                      {/* Preview de foto */}
                       <div className="w-20 h-20 rounded-full bg-gradient-to-br from-red-500 to-orange-600 p-0.5">
                         <div className="w-full h-full rounded-full bg-black overflow-hidden">
                           {fotoPreview ? (
@@ -280,7 +262,6 @@ const Registro: React.FC = () => {
                         </div>
                       </div>
                       
-                      {/* Botones */}
                       <div className="flex gap-2 flex-1">
                         <button
                           type="button"
@@ -372,6 +353,7 @@ const Registro: React.FC = () => {
                         fieldErrors.dpi ? 'border-red-500' : 'border-red-500/30'
                       }`}
                       placeholder="Número de DPI (13 dígitos)"
+                      maxLength={13}
                     />
                     {fieldErrors.dpi && (
                       <p className="text-red-400 text-xs mt-1">{fieldErrors.dpi}</p>

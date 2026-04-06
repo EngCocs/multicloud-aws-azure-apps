@@ -1,6 +1,6 @@
 // src/components/Users/PublicacionCard.tsx
 import React, { useState } from 'react';
-import { Heart, MessageCircle, Globe, ThumbsUp, ThumbsDown, Languages } from 'lucide-react';
+import { Heart, MessageCircle, Languages, Send, X } from 'lucide-react';
 
 interface Comentario {
   id: string;
@@ -19,7 +19,7 @@ interface PublicacionCardProps {
   etiquetas: string[];
   comentarios: Comentario[];
   onLike: (id: string) => void;
-  onComment: (id: string, comentario: string) => void;
+  onComment: (id: string, texto: string) => void;
   onTranslate: (texto: string, idioma: string) => void;
 }
 
@@ -40,14 +40,8 @@ const PublicacionCard: React.FC<PublicacionCardProps> = ({
   const [showComments, setShowComments] = useState(false);
   const [nuevoComentario, setNuevoComentario] = useState('');
   const [showTranslate, setShowTranslate] = useState(false);
-  const [descripcionTraducida, setDescripcionTraducida] = useState('');
-  const [idiomaSeleccionado, setIdiomaSeleccionado] = useState('');
-
-  const idiomas = [
-    { codigo: 'en', nombre: 'Inglés' },
-    { codigo: 'fr', nombre: 'Francés' },
-    { codigo: 'pt', nombre: 'Portugués' }
-  ];
+  const [idioma, setIdioma] = useState('en');
+  const [textoTraducido, setTextoTraducido] = useState<string | null>(null);
 
   const handleLike = () => {
     setLiked(!liked);
@@ -62,127 +56,163 @@ const PublicacionCard: React.FC<PublicacionCardProps> = ({
   };
 
   const handleTranslate = () => {
-    if (idiomaSeleccionado) {
-      onTranslate(descripcion, idiomaSeleccionado);
-      setShowTranslate(false);
-    }
+    onTranslate(descripcion, idioma);
+    // Simular traducción
+    setTextoTraducido(`[Traducido al ${idioma === 'en' ? 'inglés' : 'español'}] ${descripcion}`);
+    setShowTranslate(false);
+  };
+
+  const formatDate = (fechaStr: string) => {
+    const fecha = new Date(fechaStr);
+    const ahora = new Date();
+    const diff = Math.floor((ahora.getTime() - fecha.getTime()) / 1000);
+    
+    if (diff < 60) return 'hace unos segundos';
+    if (diff < 3600) return `hace ${Math.floor(diff / 60)} minutos`;
+    if (diff < 86400) return `hace ${Math.floor(diff / 3600)} horas`;
+    return fecha.toLocaleDateString();
   };
 
   return (
-    <div className="bg-black/40 backdrop-blur-sm border border-red-500/20 rounded-xl overflow-hidden hover:border-red-500/50 transition">
+    <div className="bg-black/50 rounded-xl border border-red-500/30 overflow-hidden">
       {/* Header */}
-      <div className="flex items-center space-x-3 p-4 border-b border-red-500/20">
+      <div className="flex items-center p-4 space-x-3">
         <img
           src={fotoPerfil}
           alt={usuario}
-          className="w-10 h-10 rounded-full object-cover border border-red-500/30"
+          className="w-10 h-10 rounded-full object-cover"
         />
         <div>
-          <h4 className="text-white font-semibold text-sm">{usuario}</h4>
-          <p className="text-gray-500 text-xs">{new Date(fecha).toLocaleDateString()}</p>
+          <h3 className="text-white font-semibold">{usuario}</h3>
+          <p className="text-gray-400 text-xs">{formatDate(fecha)}</p>
         </div>
       </div>
 
       {/* Imagen */}
-      <div className="relative">
-        <img src={imagen} alt="Publicación" className="w-full object-cover max-h-96" />
-        
-        {/* Etiquetas */}
-        <div className="absolute bottom-2 left-2 flex gap-1">
-          {etiquetas.slice(0, 3).map((tag, index) => (
-            <span key={index} className="bg-black/70 text-red-400 text-xs px-2 py-1 rounded-full">
-              #{tag}
-            </span>
-          ))}
-        </div>
-      </div>
+      <img
+        src={imagen}
+        alt="Publicación"
+        className="w-full max-h-[500px] object-cover"
+      />
 
       {/* Descripción */}
-      <div className="p-4 border-b border-red-500/20">
-        <div className="flex justify-between items-start">
-          <p className="text-gray-300 text-sm">{descripcionTraducida || descripcion}</p>
-          <div className="relative">
-            <button
-              onClick={() => setShowTranslate(!showTranslate)}
-              className="text-red-400 hover:text-red-300 transition p-1"
-              title="Traducir"
-            >
-              <Languages className="w-4 h-4" />
-            </button>
-            
-            {showTranslate && (
-              <div className="absolute right-0 mt-2 bg-black/90 border border-red-500/30 rounded-lg p-3 z-10 w-48">
-                <select
-                  value={idiomaSeleccionado}
-                  onChange={(e) => setIdiomaSeleccionado(e.target.value)}
-                  className="w-full bg-black/50 border border-red-500/30 rounded-lg text-white text-sm p-2 mb-2"
-                >
-                  <option value="">Seleccionar idioma</option>
-                  {idiomas.map(idioma => (
-                    <option key={idioma.codigo} value={idioma.codigo}>{idioma.nombre}</option>
-                  ))}
-                </select>
-                <button
-                  onClick={handleTranslate}
-                  className="w-full bg-gradient-to-r from-red-600 to-orange-600 text-white text-xs py-1 rounded-lg"
-                >
-                  Traducir
-                </button>
-              </div>
-            )}
+      <div className="p-4">
+        <p className="text-gray-300">
+          {textoTraducido || descripcion}
+        </p>
+        
+        {/* Etiquetas */}
+        {etiquetas.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {etiquetas.map((etiqueta) => (
+              <span
+                key={etiqueta}
+                className="text-red-400 text-sm hover:text-red-300 cursor-pointer"
+                onClick={() => console.log('Filtrar por:', etiqueta)}
+              >
+                #{etiqueta}
+              </span>
+            ))}
           </div>
-        </div>
+        )}
       </div>
 
       {/* Acciones */}
-      <div className="flex items-center justify-between p-4 border-b border-red-500/20">
+      <div className="flex items-center justify-between px-4 pb-2 border-t border-red-500/30 pt-2">
         <div className="flex space-x-4">
           <button
             onClick={handleLike}
-            className={`flex items-center space-x-1 transition ${liked ? 'text-red-500' : 'text-gray-400 hover:text-red-400'}`}
+            className={`flex items-center space-x-1 transition ${
+              liked ? 'text-red-500' : 'text-gray-400 hover:text-red-500'
+            }`}
           >
-            <Heart className="w-5 h-5" fill={liked ? 'currentColor' : 'none'} />
-            <span className="text-xs">Me gusta</span>
+            <Heart className={`w-5 h-5 ${liked ? 'fill-red-500' : ''}`} />
+            <span className="text-sm">Like</span>
           </button>
+          
           <button
             onClick={() => setShowComments(!showComments)}
-            className="flex items-center space-x-1 text-gray-400 hover:text-red-400 transition"
+            className="flex items-center space-x-1 text-gray-400 hover:text-blue-500 transition"
           >
             <MessageCircle className="w-5 h-5" />
-            <span className="text-xs">{comentarios.length} comentarios</span>
+            <span className="text-sm">Comentar</span>
+          </button>
+          
+          <button
+            onClick={() => setShowTranslate(!showTranslate)}
+            className="flex items-center space-x-1 text-gray-400 hover:text-green-500 transition"
+          >
+            <Languages className="w-5 h-5" />
+            <span className="text-sm">Traducir</span>
           </button>
         </div>
       </div>
 
+      {/* Traductor */}
+      {showTranslate && (
+        <div className="px-4 pb-2">
+          <div className="bg-black/50 rounded-lg p-3 border border-green-500/30">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-green-400 text-sm">Traducir a:</span>
+              <button onClick={() => setShowTranslate(false)}>
+                <X className="w-4 h-4 text-gray-400" />
+              </button>
+            </div>
+            <select
+              value={idioma}
+              onChange={(e) => setIdioma(e.target.value)}
+              className="w-full px-2 py-1 bg-black/50 border border-green-500/30 rounded text-white text-sm mb-2"
+            >
+              <option value="en">Inglés</option>
+              <option value="es">Español</option>
+              <option value="fr">Francés</option>
+              <option value="de">Alemán</option>
+              <option value="pt">Portugués</option>
+            </select>
+            <button
+              onClick={handleTranslate}
+              className="w-full bg-green-600/20 hover:bg-green-600/30 text-green-400 py-1 rounded transition text-sm"
+            >
+              Traducir
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Comentarios */}
       {showComments && (
-        <div className="p-4 space-y-3">
-          {comentarios.map((comentario) => (
-            <div key={comentario.id} className="flex space-x-2">
-              <div className="flex-1 bg-black/30 rounded-lg p-2">
-                <div className="flex justify-between items-start">
-                  <span className="text-red-400 text-xs font-semibold">{comentario.usuario}</span>
-                  <span className="text-gray-500 text-[10px]">{new Date(comentario.fecha).toLocaleDateString()}</span>
+        <div className="px-4 pb-4">
+          <div className="space-y-3 max-h-64 overflow-y-auto">
+            {comentarios.map((comentario) => (
+              <div key={comentario.id} className="bg-black/30 rounded-lg p-2">
+                <div className="flex items-center space-x-2">
+                  <span className="text-white text-sm font-semibold">{comentario.usuario}</span>
+                  <span className="text-gray-500 text-xs">{formatDate(comentario.fecha)}</span>
                 </div>
-                <p className="text-gray-300 text-xs mt-1">{comentario.texto}</p>
+                <p className="text-gray-300 text-sm mt-1">{comentario.texto}</p>
               </div>
-            </div>
-          ))}
+            ))}
+            {comentarios.length === 0 && (
+              <p className="text-gray-500 text-sm text-center">No hay comentarios aún</p>
+            )}
+          </div>
           
-          {/* Nuevo comentario */}
-          <div className="flex space-x-2 mt-2">
+          {/* Input para nuevo comentario */}
+          <div className="flex mt-3 space-x-2">
             <input
               type="text"
               value={nuevoComentario}
               onChange={(e) => setNuevoComentario(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && handleComment()}
               placeholder="Escribe un comentario..."
-              className="flex-1 bg-black/50 border border-red-500/30 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-red-500"
+              className="flex-1 px-3 py-1 bg-black/50 border border-red-500/30 rounded-lg text-white placeholder-gray-500 text-sm focus:outline-none focus:border-red-500"
             />
             <button
               onClick={handleComment}
-              className="bg-gradient-to-r from-red-600 to-orange-600 text-white px-3 py-2 rounded-lg text-sm"
+              disabled={!nuevoComentario.trim()}
+              className="bg-red-600/20 hover:bg-red-600/30 text-red-300 p-1 rounded-lg transition disabled:opacity-50"
             >
-              Enviar
+              <Send className="w-4 h-4" />
             </button>
           </div>
         </div>
