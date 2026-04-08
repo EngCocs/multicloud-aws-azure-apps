@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 <style>
 .cover {
   font-family: "Segoe UI", Roboto, Arial, sans-serif;
@@ -101,6 +102,32 @@ Engel Emilio Coc Raxjal — 202200314
 
 <div style="page-break-after: always;"></div>
 
+=======
+<p align="center">
+<img src="./img/logo.jpg" width="120">
+</p>
+
+# UNIVERSIDAD DE SAN CARLOS DE GUATEMALA  
+## FACULTAD DE INGENIERÍA  
+### ESCUELA DE CIENCIAS Y SISTEMAS  
+
+---
+
+# MANUAL TÉCNICO  
+## CloudCinema  
+
+**Curso:** Seminario de Sistemas 1 — “A”  
+**Catedrático:** Ing. Manuel Fernando Lopez  
+**Auxiliar:** Carlos Palacios  
+
+---
+
+### Integrantes
+
+- Jens Jeremy Pablo Sosof — 202102771  
+- Miguel Adrian Tubac Agustin — 202101927  
+- Engel Emilio Coc Raxjal — 202200314  
+>>>>>>> a5188ce12586075537136670356163f6ab51da9f
 
 
 
@@ -135,9 +162,19 @@ La conexión de la base de datos desde DBeaver se realizo utilizando el endpoint
 
 ## 2. Usuarios IAM 
 
+<<<<<<< HEAD
 2.1. Usuario IAM utilizado para el manejo del frontend en Bucket S3 - Administrador_202102771
 
 ![IAM-Frontend-Bucket S3](img/IAMJENS.png)
+=======
+- 2.1. Usuario IAM utilizado para el manejo del frontend en Bucket S3 - Administrador_202102771
+
+  ![IAM-Frontend-Bucket S3](img/IAMJENS.png)
+
+- 2.2. Usuario IAM utilizado para el manejo del backend en EC2 y Bucket de Imágenes  Administrador_202101927
+
+  ![IAM-Backend-EC2](img/22.png)
+>>>>>>> a5188ce12586075537136670356163f6ab51da9f
 
 ## 3. Servicios utilizados
 
@@ -175,6 +212,34 @@ Desde el punto de vista de seguridad, esto convierte al bucket en públicamente 
 Este bucket se configuró para almacenar las imágenes utilizadas en la aplicación, incluyendo los pósters de las películas y las fotografías de perfil de los usuarios. Se establecieron políticas de acceso adecuadas para garantizar la seguridad y disponibilidad de los archivos.
 ![Bucket Frontend](img/19.png)
 
+<<<<<<< HEAD
+=======
+Estas son las politicas de acceso para el bucket de imágenes, las cuales permiten el acceso público de solo lectura a los objetos del bucket, asegurando que los archivos multimedia puedan ser accedidos por la aplicación sin comprometer la seguridad del bucket.
+![Bucket Frontend](img/21.png)
+
+``` json
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Principal": {
+                "AWS": "*"
+            },
+            "Action": [
+                "s3:GetObject",
+                "s3:ListBucket"
+            ],
+            "Resource": [
+                "arn:aws:s3:::practica1-images-g6",
+                "arn:aws:s3:::practica1-images-g6/*"
+            ]
+        }
+    ]
+}
+```
+
+>>>>>>> a5188ce12586075537136670356163f6ab51da9f
 **Grupo de seguridad para las EC2**
 
 Estos fueron los grupos de seguridad utilizados para las instancias EC2, el cual permite el trafico HTTP y HTTPS desde cualquier origen, así como el acceso SSH desde cualquier dirección IP.

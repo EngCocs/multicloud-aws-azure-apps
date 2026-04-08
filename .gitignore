@@ -68,3 +68,8 @@ dmypy.json
 .pyre/
 
 node_modules/
+<<<<<<< HEAD
+=======
+*.zip
+Practica2.zip
+>>>>>>> a5188ce12586075537136670356163f6ab51da9f

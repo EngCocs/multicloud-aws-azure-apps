@@ -1,0 +1,8 @@
+Flask
+flask-cors
+flask-sqlalchemy
+flask-socketio
+boto3
+python-dotenv
+psycopg2
+eventlet

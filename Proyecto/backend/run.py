@@ -1,0 +1,18 @@
+# run.py (en la raíz de backend, junto a la carpeta app/)
+from app.extensions import create_app, socketio
+from flask import send_from_directory
+import os
+
+app = create_app()
+
+# Crear directorio para uploads si no existe
+os.makedirs('uploads/perfil', exist_ok=True)
+
+# Servir archivos subidos
+@app.route('/uploads/perfil/<path:filename>')
+def uploaded_file(filename):
+    return send_from_directory('uploads/perfil', filename)
+
+if __name__ == "__main__":
+    print("🚀 Servidor iniciando en http://localhost:5000")
+    socketio.run(app, debug=True, host='0.0.0.0', port=5000)
