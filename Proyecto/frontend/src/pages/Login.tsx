@@ -2,15 +2,18 @@
 // Solo modifica el campo para que sea específicamente email
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogIn, Mail, Lock, Eye, EyeOff, Users, MessageCircle, Share2, AlertCircle } from 'lucide-react';
+import { LogIn, Mail, Lock, Eye, EyeOff, Users, MessageCircle, Share2, AlertCircle, Camera } from 'lucide-react';
 import MenuPrincipal from '../components/Principal/MenuPrincipal';
+import CameraCapture from '../components/Camera/CameraCapture';
 import { useAuth } from '../contexts/AuthContext';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, loginFacial } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [facialLoading, setFacialLoading] = useState(false);
+  const [showCamera, setShowCamera] = useState(false);
   const [error, setError] = useState('');
   const [formData, setFormData] = useState({
     email: '',  // Usamos email
@@ -51,9 +54,50 @@ const Login: React.FC = () => {
     }
   };
 
+  const fileToBase64 = async (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = reader.result as string;
+        const base64 = result?.split(',')[1];
+        if (!base64) {
+          reject(new Error('No se pudo convertir la imagen a base64'));
+          return;
+        }
+        resolve(base64);
+      };
+      reader.onerror = () => reject(new Error('Error leyendo imagen capturada'));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleFacialCapture = async (file: File) => {
+    setError('');
+    setFacialLoading(true);
+
+    try {
+      const imageBase64 = await fileToBase64(file);
+      await loginFacial(imageBase64);
+      setShowCamera(false);
+    } catch (err) {
+      console.error('Error en login facial:', err);
+      setError(err instanceof Error ? err.message : 'No se pudo realizar login facial.');
+    } finally {
+      setFacialLoading(false);
+      setShowCamera(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-black via-black to-red-950/30">
       <MenuPrincipal />
+
+      {showCamera && (
+        <CameraCapture
+          onCapture={handleFacialCapture}
+          onClose={() => setShowCamera(false)}
+        />
+      )}
       
       <section className="pt-24 pb-12">
         <div className="container mx-auto px-6 py-12">
@@ -191,6 +235,16 @@ const Login: React.FC = () => {
                     ) : (
                       'Iniciar Sesión'
                     )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={facialLoading || loading}
+                    onClick={() => setShowCamera(true)}
+                    className="w-full mt-3 bg-black/50 border border-red-500/30 hover:bg-red-950/50 text-white py-3 rounded-lg font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    <Camera className="w-5 h-5" />
+                    {facialLoading ? 'Validando rostro...' : 'Iniciar con reconocimiento facial'}
                   </button>
 
                   <p className="text-center text-gray-400 text-sm mt-6">

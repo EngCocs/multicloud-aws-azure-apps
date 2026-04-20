@@ -1,7 +1,11 @@
 from flask import Blueprint, request, jsonify
 from app.extensions import db
 from app.models import Usuario
-from werkzeug.security import check_password_hash
+from app.modules.cognito_service import (
+    iniciar_sesion_cognito,
+    actualizar_atributos_cognito,
+    CognitoServiceError,
+)
 
 perfil_bp = Blueprint('perfil', __name__)
 
@@ -18,20 +22,41 @@ def editar_perfil(usuario_id):
             'dpi': usuario.dpi,
             'foto_perfil_url': usuario.foto_perfil_url,
             'username': usuario.username,
-            'cognito_id': usuario.cognito_id
+            'cognito_id': usuario.cognito_id,
+            'face_id': None,
         })
     elif request.method == 'PUT':
-        data = request.json
-        # Se requiere contraseña para modificar (simulado, sin validación real)
+        data = request.get_json(silent=True) or {}
+        correo_actual = usuario.correo
+
+        
         if 'password' not in data:
             return jsonify({'error': 'Contraseña requerida para modificar datos'}), 400
 
-        if not check_password_hash(usuario.password_hash, data['password']):
-            return jsonify({'error': 'Contraseña incorrecta'}), 401
+        try:
+            iniciar_sesion_cognito(usuario.correo, data['password'])
+        except CognitoServiceError as exc:
+            return jsonify({'error': str(exc), 'code': exc.code}), exc.status_code
 
-        # Actualizar campos permitidos
+        
+        cambios = {}
         for campo in ['nombre_completo', 'dpi', 'foto_perfil_url']:
             if campo in data:
                 setattr(usuario, campo, data[campo])
+
+        if 'nombre_completo' in data:
+            cambios['name'] = data['nombre_completo']
+
+        if 'correo' in data and data['correo']:
+            cambios['email'] = data['correo']
+            usuario.correo = data['correo']
+
+        try:
+           
+            actualizar_atributos_cognito(correo_actual, cambios)
+        except CognitoServiceError as exc:
+            db.session.rollback()
+            return jsonify({'error': str(exc), 'code': exc.code}), exc.status_code
+
         db.session.commit()
-        return jsonify({'message': 'Perfil actualizado'})
+        return jsonify({'message': 'Perfil actualizado y sincronizado con Cognito'})

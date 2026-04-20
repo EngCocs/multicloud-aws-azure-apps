@@ -7,9 +7,10 @@ import PublicacionCard from '../../components/Users/PublicacionCard';
 import FiltrosPublicaciones from '../../components/Users/FiltrosPublicaciones';
 import ModalCrearPublicacion from '../../components/Users/ModalCrearPublicacion';
 import publicacionesService from '../../services/publicaciones';
-import type { Publicacion, Comentario } from '../../services/publicaciones';
+import type { Publicacion } from '../../services/publicaciones';
 import { authService } from '../../services/auth.service';
 import uploadService from '../../services/upload.service';
+import { lexService } from '../../services/lex.service';
 
 const Principal: React.FC = () => {
   const navigate = useNavigate();
@@ -17,6 +18,7 @@ const Principal: React.FC = () => {
   const [showChatbot, setShowChatbot] = useState(false);
   const [filtroSeleccionado, setFiltroSeleccionado] = useState('Todos');
   const [mensajeChatbot, setMensajeChatbot] = useState('');
+  const [enviandoChatbot, setEnviandoChatbot] = useState(false);
   const [conversacion, setConversacion] = useState<{ tipo: 'user' | 'bot'; mensaje: string }[]>([
     { tipo: 'bot', mensaje: '¡Hola! Soy el asistente virtual de la Facultad de Ingeniería. ¿En qué puedo ayudarte?' }
   ]);
@@ -88,17 +90,36 @@ const Principal: React.FC = () => {
     }
   };
 
+  const fileToBase64 = async (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = reader.result as string;
+        const base64 = result?.split(',')[1];
+        if (!base64) {
+          reject(new Error('No se pudo convertir la imagen a base64'));
+          return;
+        }
+        resolve(base64);
+      };
+      reader.onerror = () => reject(new Error('Error leyendo la imagen'));
+      reader.readAsDataURL(file);
+    });
+  };
+
   const handleCrearPublicacion = async (imagen: File, descripcion: string, etiquetas: string[]) => {
     if (!usuarioActual?.usuario_id) return;
 
     try {
+      const imagenBase64 = await fileToBase64(imagen);
       const imagenUrl = await subirImagen(imagen);
       
       await publicacionesService.crearPublicacion({
         usuario_id: usuarioActual.usuario_id,
         imagen_url: imagenUrl,
         descripcion: descripcion,
-        etiquetas: etiquetas
+        etiquetas: etiquetas,
+        imagen_base64: imagenBase64,
       });
       
       await cargarPublicaciones();
@@ -163,35 +184,39 @@ const handleComment = async (publicacionId: string, texto: string) => {
     navigate('/');
   };
 
-  // Preguntas frecuentes para el chatbot
-  const preguntasFrecuentes = [
-    { pregunta: '¿Cuál es el horario de atención?', respuesta: 'La facultad atiende de lunes a viernes de 8:00 a 18:00 horas.' },
-    { pregunta: '¿Dónde está ubicada la facultad?', respuesta: 'La Facultad de Ingeniería está ubicada en la zona 12, Ciudad Universitaria.' },
-    { pregunta: '¿Cómo solicito un curso?', respuesta: 'Debes ingresar al sistema de registro académico con tu carnet y contraseña.' },
-    { pregunta: '¿Cuándo son las inscripciones?', respuesta: 'Las inscripciones son en enero y julio de cada año.' },
-    { pregunta: '¿Dónde puedo ver mi pensum?', respuesta: 'Puedes consultar el pensum en la página web de la facultad.' },
-  ];
+  const handleEnviarMensaje = async (texto?: string) => {
+    const contenido = (texto ?? mensajeChatbot).trim();
+    if (!contenido || !usuarioActual?.usuario_id || enviandoChatbot) return;
 
-  const handleEnviarMensaje = () => {
-    if (!mensajeChatbot.trim()) return;
-    setConversacion(prev => [...prev, { tipo: 'user', mensaje: mensajeChatbot }]);
-    setTimeout(() => {
-      let respuesta = 'Lo siento, no tengo información sobre eso. ¿Podrías preguntar algo relacionado con la facultad?';
-      const preguntaLower = mensajeChatbot.toLowerCase();
-      for (const item of preguntasFrecuentes) {
-        if (preguntaLower.includes(item.pregunta.toLowerCase().replace('¿', '').replace('?', ''))) {
-          respuesta = item.respuesta;
-          break;
-        }
-      }
-      setConversacion(prev => [...prev, { tipo: 'bot', mensaje: respuesta }]);
-    }, 500);
+    setConversacion(prev => [...prev, { tipo: 'user', mensaje: contenido }]);
     setMensajeChatbot('');
+    setEnviandoChatbot(true);
+
+    try {
+      const respuesta = await lexService.enviarMensaje({
+        message: contenido,
+        session_id: `user-${usuarioActual.usuario_id}`
+      });
+
+      setConversacion(prev => [
+        ...prev,
+        { tipo: 'bot', mensaje: respuesta.message || 'No recibí respuesta de Lex.' }
+      ]);
+    } catch (err: any) {
+      setConversacion(prev => [
+        ...prev,
+        {
+          tipo: 'bot',
+          mensaje: err?.message || 'No pude conectarme al asistente virtual. Intenta de nuevo.'
+        }
+      ]);
+    } finally {
+      setEnviandoChatbot(false);
+    }
   };
 
   const handleEnviarPreguntaRapida = (pregunta: string) => {
-    setMensajeChatbot(pregunta);
-    setTimeout(() => handleEnviarMensaje(), 100);
+    handleEnviarMensaje(pregunta);
   };
 
   if (cargando && publicaciones.length === 0) {
@@ -224,7 +249,7 @@ const handleComment = async (publicacionId: string, texto: string) => {
                 className="flex items-center space-x-2 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-4 py-2 rounded-lg transition shadow-lg shadow-purple-600/30"
               >
                 <Bot className="w-5 h-5" />
-                <span>Asistente Virtual</span>
+                  <span>Asistente Virtual</span>
               </button>
               
               <button
@@ -342,9 +367,9 @@ const handleComment = async (publicacionId: string, texto: string) => {
               <div className="flex flex-wrap gap-2">
                 <button onClick={() => handleEnviarPreguntaRapida('¿Cuál es el horario de atención?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Horario</button>
                 <button onClick={() => handleEnviarPreguntaRapida('¿Dónde está ubicada la facultad?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Ubicación</button>
-                <button onClick={() => handleEnviarPreguntaRapida('¿Cómo solicito un curso?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Inscripciones</button>
-                <button onClick={() => handleEnviarPreguntaRapida('¿Dónde puedo ver mi pensum?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Pensum</button>
-                <button onClick={() => handleEnviarPreguntaRapida('¿Hay becas disponibles?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Becas</button>
+                <button onClick={() => handleEnviarPreguntaRapida('¿Cómo obtengo acceso a la página de ingeniería?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Acceso</button>
+                <button onClick={() => handleEnviarPreguntaRapida('¿Cómo puedo recuperar la clave de mi usuario de ingeniería?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Recuperar</button>
+                <button onClick={() => handleEnviarPreguntaRapida('¿Cómo me asigno cursos si soy de primer ingreso?')} className="text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 px-2 py-1 rounded-full transition">Primer Ingreso</button>
               </div>
             </div>
 
@@ -354,11 +379,11 @@ const handleComment = async (publicacionId: string, texto: string) => {
                   type="text"
                   value={mensajeChatbot}
                   onChange={(e) => setMensajeChatbot(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && handleEnviarMensaje()}
+                  onKeyDown={(e) => e.key === 'Enter' && handleEnviarMensaje()}
                   placeholder="Escribe tu pregunta..."
                   className="flex-1 px-4 py-2 bg-black/50 border border-purple-500/30 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
                 />
-                <button onClick={handleEnviarMensaje} className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white p-2 rounded-lg transition">
+                <button onClick={() => handleEnviarMensaje()} disabled={enviandoChatbot} className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 disabled:opacity-60 text-white p-2 rounded-lg transition">
                   <Send className="w-5 h-5" />
                 </button>
               </div>

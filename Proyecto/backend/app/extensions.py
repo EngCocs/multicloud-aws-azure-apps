@@ -34,6 +34,8 @@ def create_app():
     
     # Crear tablas si no existen
     with app.app_context():
+        # Importar modelos antes de create_all para registrar metadata completa.
+        from app import models  # noqa: F401
         db.create_all()
         print("✅ Base de datos inicializada")
     

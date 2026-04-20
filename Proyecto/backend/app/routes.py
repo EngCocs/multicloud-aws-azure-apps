@@ -8,6 +8,7 @@ def register_blueprints(app):
     from app.modules.usuarios import usuarios_bp
     from app.modules.chat import chat_bp
     from app.modules.upload import upload_bp
+    from app.modules.lex import lex_bp
     
     app.register_blueprint(registro_bp, url_prefix='/api')
     app.register_blueprint(login_bp, url_prefix='/api')
@@ -16,5 +17,6 @@ def register_blueprints(app):
     app.register_blueprint(usuarios_bp, url_prefix='/api')
     app.register_blueprint(chat_bp, url_prefix='/api')
     app.register_blueprint(upload_bp, url_prefix='/api')
+    app.register_blueprint(lex_bp, url_prefix='/api')
     
     print("✅ Blueprints registrados")

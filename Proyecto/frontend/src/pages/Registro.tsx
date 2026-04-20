@@ -146,10 +146,14 @@ const Registro: React.FC = () => {
       });
 
       console.log('Registro exitoso:', result);
-      setSuccessMessage('¡Registro exitoso! Redirigiendo al login...');
+      setSuccessMessage('¡Registro exitoso! Te enviamos un código por correo.');
       
       setTimeout(() => {
-        navigate('/login');
+        navigate('/verificar-correo', {
+          state: {
+            email: result.correo || formData.email,
+          },
+        });
       }, 2000);
 
     } catch (err) {

@@ -11,6 +11,7 @@ interface AuthContextType {
   username: string | null;
   usuario: any | null;
   login: (username: string, password: string) => Promise<void>;
+  loginFacial: (imageBase64: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -81,6 +82,30 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  const loginFacial = async (imageBase64: string) => {
+    setLoading(true);
+    try {
+      const response = await authService.loginFacial({ image_base64: imageBase64 });
+
+      setIsAuthenticated(true);
+      setUsuarioId(response.usuario_id.toString());
+      setUsername(response.username || response.correo || null);
+      setUsuario({
+        usuario_id: response.usuario_id,
+        username: response.username || response.correo || '',
+        nombre_completo: response.nombre_completo || '',
+        correo: response.correo || ''
+      });
+
+      navigate('/principal');
+    } catch (error) {
+      console.error('Error en login facial:', error);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const logout = () => {
     authService.logout();
     setIsAuthenticated(false);
@@ -98,6 +123,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       username,
       usuario,
       login,
+      loginFacial,
       logout
     }}>
       {children}

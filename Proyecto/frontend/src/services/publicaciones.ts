@@ -28,6 +28,7 @@ export interface CrearPublicacionData {
   imagen_url: string;
   descripcion: string;
   etiquetas: string[];
+  imagen_base64?: string;
 }
 
 class PublicacionesService {
@@ -83,6 +84,24 @@ class PublicacionesService {
       return this.handleResponse<{ message: string; publicacion_id: number }>(response);
     } catch (error) {
       console.error('Error creando publicación:', error);
+      throw error;
+    }
+  }
+
+  async detectarEtiquetas(imagenBase64: string): Promise<string[]> {
+    try {
+      const response = await fetch(`${this.baseURL}/publicaciones/etiquetas`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ imagen_base64: imagenBase64 }),
+      });
+
+      const data = await this.handleResponse<{ etiquetas: string[] }>(response);
+      return data.etiquetas || [];
+    } catch (error) {
+      console.error('Error detectando etiquetas:', error);
       throw error;
     }
   }

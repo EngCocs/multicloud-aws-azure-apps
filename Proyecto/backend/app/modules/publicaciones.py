@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify
 from app.extensions import db
 from app.models import Publicacion, Comentario, EtiquetaPublicacion
 from sqlalchemy import text
+from app.modules.rekognition_service import decode_base64_image, obtener_etiquetas, RekognitionServiceError
 
 publicaciones_bp = Blueprint('publicaciones', __name__)
 
@@ -139,6 +140,21 @@ def crear_publicacion():
     
     try:
         data = request.json
+        etiquetas_detectadas = []
+
+        if data.get('imagen_base64'):
+            try:
+                image_bytes = decode_base64_image(data['imagen_base64'])
+                etiquetas_detectadas = obtener_etiquetas(image_bytes)
+            except RekognitionServiceError as exc:
+                return jsonify({'error': str(exc), 'code': exc.code}), exc.status_code
+
+        etiquetas_usuario = data.get('etiquetas', [])
+        etiquetas_finales = []
+        for etiqueta in [*etiquetas_usuario, *etiquetas_detectadas]:
+            etiqueta_normalizada = str(etiqueta).strip().lower()
+            if etiqueta_normalizada and etiqueta_normalizada not in etiquetas_finales:
+                etiquetas_finales.append(etiqueta_normalizada)
         
         publicacion = Publicacion(
             usuario_id=data['usuario_id'],
@@ -150,7 +166,7 @@ def crear_publicacion():
         db.session.flush()  # Para obtener el ID antes de commit
         
         # Agregar etiquetas
-        for etiqueta in data.get('etiquetas', []):
+        for etiqueta in etiquetas_finales:
             etiqueta_obj = EtiquetaPublicacion(
                 publicacion_id=publicacion.publicacion_id,
                 etiqueta=etiqueta
@@ -161,13 +177,39 @@ def crear_publicacion():
         
         response = jsonify({
             'message': 'Publicación creada',
-            'publicacion_id': publicacion.publicacion_id
+            'publicacion_id': publicacion.publicacion_id,
+            'etiquetas': etiquetas_finales,
         })
         response.headers.add('Access-Control-Allow-Origin', '*')
         return response, 201
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
+
+
+@publicaciones_bp.route('/publicaciones/etiquetas', methods=['POST', 'OPTIONS'])
+def detectar_etiquetas_publicacion():
+    if request.method == 'OPTIONS':
+        response = jsonify({'message': 'OK'})
+        response.headers.add('Access-Control-Allow-Origin', '*')
+        response.headers.add('Access-Control-Allow-Headers', 'Content-Type')
+        response.headers.add('Access-Control-Allow-Methods', 'POST')
+        return response
+
+    data = request.get_json(silent=True) or {}
+    image_base64 = data.get('imagen_base64')
+
+    if not image_base64:
+        return jsonify({'error': 'imagen_base64 es obligatorio'}), 400
+
+    try:
+        image_bytes = decode_base64_image(image_base64)
+        etiquetas = [et.lower() for et in obtener_etiquetas(image_bytes)]
+        response = jsonify({'etiquetas': etiquetas})
+        response.headers.add('Access-Control-Allow-Origin', '*')
+        return response, 200
+    except RekognitionServiceError as exc:
+        return jsonify({'error': str(exc), 'code': exc.code}), exc.status_code
 
 
 @publicaciones_bp.route('/publicaciones/<int:publicacion_id>/comentarios', methods=['POST', 'OPTIONS'])

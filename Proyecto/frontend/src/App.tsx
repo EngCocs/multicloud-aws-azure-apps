@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Inicio from './pages/Inicio';
 import Login from './pages/Login';
 import Registro from './pages/Registro';
+import VerificarCorreo from './pages/VerificarCorreo';
 import Principal from './pages/Users/Principal';
 import EditarPerfil from './pages/Users/EditarPerfil';
 import Amigos from './pages/Users/Amigos';
@@ -20,6 +21,7 @@ function App() {
           <Route path="/" element={<Inicio />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Registro />} />
+          <Route path="/verificar-correo" element={<VerificarCorreo />} />
           
           {/* Rutas protegidas */}
           <Route path="/principal" element={
