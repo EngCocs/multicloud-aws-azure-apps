@@ -17,26 +17,21 @@ class WebSocketService {
   private maxReconnectAttempts = 10;
   private connectionStatus = new BehaviorSubject<boolean>(false);
   
-  // Observable para el estado de conexión
+  // ✅ NUEVO: guardar el callback para re-registrarlo en cada reconexión
+  private mensajeCallback: ((mensaje: MensajeWebSocket) => void) | null = null;
+
   public connectionStatus$ = this.connectionStatus.asObservable();
 
   conectar(usuarioId: number): void {
-    // Si ya está conectado con el mismo usuario, no hacer nada
     if (this.socket?.connected && this.usuarioId === usuarioId) {
-      console.log('ℹ️ WebSocket ya conectado para usuario:', usuarioId);
       return;
     }
-
-    // Si hay una conexión previa, cerrarla limpiamente
     if (this.socket) {
       this.desconectar();
     }
 
     this.usuarioId = usuarioId;
     
-    console.log('🔄 Iniciando conexión WebSocket para usuario:', usuarioId);
-    
-    // Configuración optimizada para AWS Load Balancer
     this.socket = io('http://semi1balanceadorproyecto-30309830.us-east-2.elb.amazonaws.com', {
       transports: ['websocket'],
       upgrade: false,
@@ -48,7 +43,7 @@ class WebSocketService {
       timeout: 20000,
       withCredentials: true,
       forceNew: true,
-      autoConnect: true  // Asegurar que se conecte automáticamente
+      autoConnect: true
     });
 
     this.setupEventHandlers();
@@ -57,53 +52,40 @@ class WebSocketService {
   private setupEventHandlers(): void {
     if (!this.socket) return;
 
-    // Evento de conexión exitosa
+    // ✅ Un solo handler 'connect' (estaba duplicado)
     this.socket.on('connect', () => {
-      console.log('✅ Conectado exitosamente vía WebSocket Directo');
+      console.log('✅ Conectado exitosamente');
       this.reconnectAttempts = 0;
       this.connectionStatus.next(true);
       
-      // Registrar usuario inmediatamente después de conectar
       if (this.usuarioId) {
         this.registrarUsuario();
       }
+
+      // ✅ CLAVE: re-registrar el listener de mensajes en cada conexión/reconexión
+      this.bindMensajeListener();
     });
 
-    // Evento de conexión exitosa (socket.io específico)
-    this.socket.on('connect', () => {
-      console.log('✅ Conectado exitosamente vía WebSocket Directo');
-      this.reconnectAttempts = 0;
-      this.connectionStatus.next(true);
-      
-      // Registrar usuario inmediatamente después de conectar
-      if (this.usuarioId) {
-        this.registrarUsuario();
-      }
-    });
-
-    // Evento de reconexión exitosa
+    // ✅ También en reconexión explícita
     this.socket.io.on('reconnect', (attemptNumber) => {
       console.log(`🔄 Reconexión exitosa (Intento ${attemptNumber})`);
       if (this.usuarioId) {
-        // Pequeño delay para asegurar que la conexión esté establecida
-        setTimeout(() => this.registrarUsuario(), 100);
+        setTimeout(() => {
+          this.registrarUsuario();
+          this.bindMensajeListener(); // ✅
+        }, 100);
       }
     });
 
-    // Evento de intento de reconexión
     this.socket.io.on('reconnect_attempt', (attempt) => {
-      console.log(`🔄 Intento de reconexión ${attempt}/${this.maxReconnectAttempts}`);
       this.reconnectAttempts = attempt;
     });
 
-    // Evento de error de conexión
     this.socket.on('connect_error', (error) => {
       console.error('⚠️ Error de conexión WebSocket:', error.message);
       this.connectionStatus.next(false);
       
-      // Intentar reconexión manual si es necesario
       if (error.message.includes('websocket')) {
-        console.log('🔄 Error con WebSocket, reintentando...');
         setTimeout(() => {
           if (this.usuarioId && !this.socket?.connected) {
             this.socket?.connect();
@@ -112,16 +94,13 @@ class WebSocketService {
       }
     });
 
-    // Evento de desconexión
     this.socket.on('disconnect', (reason) => {
-      console.warn('❌ Desconectado del servidor:', reason);
+      console.warn('❌ Desconectado:', reason);
       this.connectionStatus.next(false);
       
-      // Reconexión automática para ciertos casos
       if (reason === 'io server disconnect' || reason === 'transport close') {
         setTimeout(() => {
           if (this.usuarioId && !this.socket?.connected) {
-            console.log('🔄 Reintentando conexión...');
             this.socket?.connect();
           }
         }, 1000);
@@ -129,28 +108,57 @@ class WebSocketService {
     });
   }
 
+  // ✅ NUEVO: método separado para registrar/re-registrar el listener
+  private bindMensajeListener(): void {
+    if (!this.socket || !this.mensajeCallback) return;
+    
+    // Limpiar primero para evitar duplicados
+    this.socket.off('nuevo_mensaje');
+    
+    this.socket.on('nuevo_mensaje', (mensaje: MensajeWebSocket) => {
+      console.log('📩 Mensaje recibido:', mensaje);
+      if (this.usuarioId && 
+          (mensaje.receptor_id === this.usuarioId || mensaje.emisor_id === this.usuarioId)) {
+        this.mensajeCallback!(mensaje);
+      }
+    });
+  }
+
   private registrarUsuario(): void {
     if (this.socket?.connected && this.usuarioId) {
-      console.log('📝 Registrando usuario en WebSocket:', this.usuarioId);
       this.socket.emit('registrar_usuario', { usuario_id: this.usuarioId }, (response: any) => {
-        if (response && response.error) {
+        if (response?.error) {
           console.error('❌ Error al registrar usuario:', response.error);
-        } else {
-          console.log('✅ Usuario registrado exitosamente');
         }
       });
     }
   }
 
+  onNuevoMensaje(callback: (mensaje: MensajeWebSocket) => void): void {
+    // ✅ Guardar el callback para usarlo en reconexiones futuras
+    this.mensajeCallback = callback;
+    
+    // Si el socket ya está conectado, registrar inmediatamente
+    // Si no, se registrará cuando llegue el evento 'connect'
+    if (this.socket?.connected) {
+      this.bindMensajeListener();
+    }
+  }
+
+  offNuevoMensaje(): void {
+    this.mensajeCallback = null;
+    this.socket?.off('nuevo_mensaje');
+  }
+
+  // ... resto de métodos sin cambios
   desconectar(): void {
     if (this.socket) {
-      console.log('🔌 Cerrando conexión voluntariamente...');
-      // Limpiar todos los event listeners
       this.socket.removeAllListeners();
       this.socket.io.removeAllListeners();
       this.socket.disconnect();
       this.socket = null;
       this.usuarioId = null;
+      this.mensajeCallback = null; // ✅ limpiar también el callback
       this.connectionStatus.next(false);
     }
   }
@@ -158,14 +166,9 @@ class WebSocketService {
   enviarMensaje(emisorId: number, receptorId: number, contenido: string): Promise<boolean> {
     return new Promise((resolve) => {
       if (!this.socket?.connected) {
-        console.error('❌ Error: El socket no está conectado');
-        
-        // Intentar reconectar antes de enviar
         if (this.usuarioId) {
-          console.log('🔄 Intentando reconectar antes de enviar mensaje...');
           this.conectar(this.usuarioId);
           
-          // Esperar conexión y reintentar
           const checkConnection = setInterval(() => {
             if (this.socket?.connected) {
               clearInterval(checkConnection);
@@ -173,7 +176,6 @@ class WebSocketService {
             }
           }, 500);
           
-          // Timeout después de 5 segundos
           setTimeout(() => {
             clearInterval(checkConnection);
             resolve(false);
@@ -188,51 +190,29 @@ class WebSocketService {
     });
   }
 
-  private enviarMensajeConCallback(emisorId: number, receptorId: number, contenido: string, resolve: (value: boolean) => void): void {
+  private enviarMensajeConCallback(
+    emisorId: number, receptorId: number, 
+    contenido: string, resolve: (value: boolean) => void
+  ): void {
     this.socket?.emit('enviar_mensaje', {
       emisor_id: emisorId,
       receptor_id: receptorId,
       contenido: contenido,
     }, (ack: any) => {
-      if (ack && ack.error) {
-        console.error('❌ Error al enviar mensaje:', ack.error);
+      if (ack?.error) {
         resolve(false);
       } else {
-        console.log('📨 Mensaje enviado exitosamente:', { emisorId, receptorId, contenido });
         resolve(true);
       }
     });
-  }
-
-  onNuevoMensaje(callback: (mensaje: MensajeWebSocket) => void): void {
-    if (this.socket) {
-      // Remover listener anterior para evitar duplicados
-      this.socket.off('nuevo_mensaje');
-      
-      // Registrar nuevo listener
-      this.socket.on('nuevo_mensaje', (mensaje: MensajeWebSocket) => {
-        console.log('📩 Mensaje recibido:', mensaje);
-        
-        // Verificar que el mensaje sea para el usuario actual
-        if (this.usuarioId && (mensaje.receptor_id === this.usuarioId || mensaje.emisor_id === this.usuarioId)) {
-          callback(mensaje);
-        }
-      });
-    }
-  }
-
-  offNuevoMensaje(): void {
-    this.socket?.off('nuevo_mensaje');
   }
 
   isConnected(): boolean {
     return this.socket?.connected || false;
   }
 
-  // Método para verificar y restaurar conexión
   ensureConnection(): void {
     if (!this.socket?.connected && this.usuarioId) {
-      console.log('🔄 Restaurando conexión WebSocket...');
       this.conectar(this.usuarioId);
     }
   }
