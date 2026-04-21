@@ -15,7 +15,7 @@ class WebSocketService {
 
   conectar(usuarioId: number): void {
     this.usuarioId = usuarioId;
-    this.socket = io('http://localhost:5000', {
+    this.socket = io('http://balanceadorsemi1proyecto-1570459161.us-east-2.elb.amazonaws.com', {
       transports: ['websocket'],
       reconnection: true,
       reconnectionAttempts: 5,

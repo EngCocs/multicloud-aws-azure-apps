@@ -13,6 +13,11 @@ os.makedirs('uploads/perfil', exist_ok=True)
 def uploaded_file(filename):
     return send_from_directory('uploads/perfil', filename)
 
+@app.route('/check', methods=['GET'])
+def check():
+    """Endpoint de verificación de estado"""
+    return 'OK', 200
+
 if __name__ == "__main__":
-    print("🚀 Servidor iniciando en http://localhost:5000")
+    print(" Servidor iniciando en http://localhost:5000")
     socketio.run(app, debug=True, host='0.0.0.0', port=5000)
