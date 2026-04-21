@@ -49,7 +49,7 @@ const BuscadorAmigos: React.FC<BuscadorAmigosProps> = ({ onSeleccionarAmigo, onC
 
     try {
       // Usar el nuevo endpoint para buscar SOLO amigos
-      const response = await fetch(`http://localhost:5000/api/usuarios/buscar-amigos?q=${encodeURIComponent(busqueda)}&usuario_id=${usuarioId}`);
+      const response = await fetch(`http://balanceadorsemi1proyecto-1570459161.us-east-2.elb.amazonaws.com/api/usuarios/buscar-amigos?q=${encodeURIComponent(busqueda)}&usuario_id=${usuarioId}`);
       
       if (!response.ok) {
         throw new Error('Error al buscar amigos');

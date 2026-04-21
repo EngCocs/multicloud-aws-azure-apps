@@ -94,7 +94,7 @@ const Amigos: React.FC = () => {
     if (!usuarioId) return;
     
     try {
-      const response = await fetch(`http://localhost:5000/api/usuarios/amigos?usuario_id=${usuarioId}`, {
+      const response = await fetch(`http://semi1balanceadorproyecto-30309830.us-east-2.elb.amazonaws.com/api/usuarios/amigos?usuario_id=${usuarioId}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -127,7 +127,7 @@ const Amigos: React.FC = () => {
     if (!usuarioId) return;
     
     try {
-      const response = await fetch(`http://localhost:5000/api/usuarios/solicitudes?usuario_id=${usuarioId}`, {
+      const response = await fetch(`http://semi1balanceadorproyecto-30309830.us-east-2.elb.amazonaws.com/api/usuarios/solicitudes?usuario_id=${usuarioId}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -159,7 +159,7 @@ const Amigos: React.FC = () => {
     
     try {
       // Buscar usuarios por nombre o username
-      const response = await fetch(`http://localhost:5000/api/usuarios/buscar?q=${encodeURIComponent(busquedaAgregar)}&usuario_id=${usuarioId}`, {
+      const response = await fetch(`http://semi1balanceadorproyecto-30309830.us-east-2.elb.amazonaws.com/api/usuarios/buscar?q=${encodeURIComponent(busquedaAgregar)}&usuario_id=${usuarioId}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -190,7 +190,7 @@ const Amigos: React.FC = () => {
     if (!usuarioId) return;
     
     try {
-      const response = await fetch(`http://localhost:5000/api/usuarios/solicitud`, {
+      const response = await fetch(`http://semi1balanceadorproyecto-30309830.us-east-2.elb.amazonaws.com/api/usuarios/solicitud`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -222,7 +222,7 @@ const Amigos: React.FC = () => {
 
   const handleAceptarSolicitud = async (solicitudId: number) => {
     try {
-      const response = await fetch(`http://localhost:5000/api/usuarios/solicitud/${solicitudId}`, {
+      const response = await fetch(`http://semi1balanceadorproyecto-30309830.us-east-2.elb.amazonaws.com/api/usuarios/solicitud/${solicitudId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -249,7 +249,7 @@ const Amigos: React.FC = () => {
 
   const handleRechazarSolicitud = async (solicitudId: number) => {
     try {
-      const response = await fetch(`http://localhost:5000/api/usuarios/solicitud/${solicitudId}`, {
+      const response = await fetch(`http://semi1balanceadorproyecto-30309830.us-east-2.elb.amazonaws.com/api/usuarios/solicitud/${solicitudId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -273,7 +273,7 @@ const Amigos: React.FC = () => {
     if (!usuarioId) return;
     
     try {
-      const response = await fetch(`http://localhost:5000/api/usuarios/amigos/${amigoId}`, {
+      const response = await fetch(`http://semi1balanceadorproyecto-30309830.us-east-2.elb.amazonaws.com/api/usuarios/amigos/${amigoId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
