@@ -1,7 +1,7 @@
 // src/pages/Users/Amigos.tsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users, UserPlus, Search, Clock, UserMinus, UserX, UserCheck, X } from 'lucide-react';
+import { Users, UserPlus, Search, Clock, UserMinus, UserX, UserCheck} from 'lucide-react';
 import MenuUsuario from '../../components/Users/MenuUsuario';
 import { authService } from '../../services/auth.service';
 

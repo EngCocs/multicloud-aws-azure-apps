@@ -1,6 +1,6 @@
 // src/services/websocket.service.ts
 import { io, Socket } from 'socket.io-client';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 
 export interface MensajeWebSocket {
   mensaje_id: number;
@@ -13,7 +13,6 @@ export interface MensajeWebSocket {
 class WebSocketService {
   private socket: Socket | null = null;
   private usuarioId: number | null = null;
-  private reconnectAttempts = 0;
   private maxReconnectAttempts = 10;
   private connectionStatus = new BehaviorSubject<boolean>(false);
   
@@ -55,7 +54,6 @@ class WebSocketService {
     // ✅ Un solo handler 'connect' (estaba duplicado)
     this.socket.on('connect', () => {
       console.log('✅ Conectado exitosamente');
-      this.reconnectAttempts = 0;
       this.connectionStatus.next(true);
       
       if (this.usuarioId) {
@@ -77,9 +75,7 @@ class WebSocketService {
       }
     });
 
-    this.socket.io.on('reconnect_attempt', (attempt) => {
-      this.reconnectAttempts = attempt;
-    });
+    // Se eliminó el manejo de reconnectAttempts porque no existe la propiedad
 
     this.socket.on('connect_error', (error) => {
       console.error('⚠️ Error de conexión WebSocket:', error.message);

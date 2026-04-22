@@ -33,8 +33,7 @@ const PublicacionCard: React.FC<PublicacionCardProps> = ({
   etiquetas,
   comentarios,
   onLike,
-  onComment,
-  onTranslate
+  onComment
 }) => {
   const [liked, setLiked] = useState(false);
   const [showComments, setShowComments] = useState(false);

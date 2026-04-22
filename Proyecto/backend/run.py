@@ -1,9 +1,11 @@
 # run.py (en la raíz de backend, junto a la carpeta app/)
 from app.extensions import create_app, socketio
 from flask import send_from_directory
+from flask_cors import CORS 
 import os
 
 app = create_app()
+CORS(app)  # 2. Habilita CORS para todas las rutas y orígenes
 
 # Crear directorio para uploads si no existe
 os.makedirs('uploads/perfil', exist_ok=True)
