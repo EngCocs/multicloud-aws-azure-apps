@@ -29,6 +29,8 @@
 
 ![Usuario IAM](img/IAMJENS.png)
 
+![Usuario IAM](img/iam2.png)
+
 ![Permisos IAM Jens](img/PermisosJens.png)
 
 
@@ -61,9 +63,21 @@
 
 ![Traductor](img/Traductor.png)
 
+##### 3.5.3 Funcion Lambda para el lex
+
+![Usuario IAM](img/lambdalex.png)
+
+![Usuario IAM](img/lamblex.png)
+
 #### 3.6 Pool Cognito
 
+![Usuario IAM](img/cognito.png)
+
 #### 3.7 Configuración Amazon Flex
+
+![Usuario IAM](img/lex.png)
+
+![Usuario IAM](img/lex2.png)
 
 #### 3.8 Check LoadBalancer
 
