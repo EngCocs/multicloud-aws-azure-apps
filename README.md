@@ -15,7 +15,7 @@
 
 ## Resumen ejecutivo
 
-Repositorio multi-proyecto de arquitectura en la nube que agrupa tres aplicaciones full-stack desplegadas en AWS y Microsoft Azure —una red social con servicios cognitivos y chat en tiempo real, un gestor de tareas y archivos multi-cloud y un catálogo de cine— junto con módulos dedicados a balanceo de carga y funciones serverless.
+Repositorio multi-proyecto de arquitectura en la nube que agrupa tres aplicaciones full-stack desplegadas en AWS y Microsoft Azure —una red social con servicios cognitivos y chat en tiempo real, un gestor de tareas y archivos multi-cloud y un catálogo de cine— junto con un módulo de verificación de salud y balanceo de carga.
 
 ## Índice de módulos y subproyectos
 
@@ -24,7 +24,6 @@ Repositorio multi-proyecto de arquitectura en la nube que agrupa tres aplicacion
 | [Semi-Social](./Proyecto) | Red social cloud-native en AWS con chat en tiempo real (Socket.IO), autenticación gestionada, reconocimiento facial, traducción de publicaciones, chatbot conversacional y procesamiento de imágenes serverless. | Flask, Socket.IO, React, TypeScript, PostgreSQL (RDS), AWS (Cognito, Rekognition, Translate, Lex, Lambda, S3) |
 | [TaskFlow + CloudDrive](./Practica2) | Gestor de tareas y almacenamiento de archivos implementado en paralelo sobre **AWS** y **Azure**, con backends duales intercambiables en Python y Node.js, balanceo de carga y capa serverless para archivos. | FastAPI, Express, React, TypeScript, PostgreSQL, AWS (EC2, ELB, S3, RDS, Lambda, API Gateway), Azure (VMs, Blob Storage, Load Balancer, Functions, API Management) |
 | [CloudCinema](./Practica_1) | Plataforma de catálogo de películas y listas personalizadas con backends equivalentes en Flask y Node.js/Express, almacenamiento de pósters en S3 y despliegue balanceado en AWS. | Flask, Express, React, PostgreSQL, AWS (EC2, S3, RDS, ELB), Docker Compose |
-| [API Serverless de Estudiantes](./Tarea3) | API REST serverless implementada sobre Azure Functions en Node.js y consumida desde un cliente React + TypeScript. | Azure Functions, Express, React, TypeScript |
 | [APIs de Health-Check y Balanceo](./HojaDeTrabajo1) | Servicios ligeros en Node.js (Express) y Python (Flask) con endpoints `/check` e `/info` para validación de balanceo de carga entre instancias. | Node.js (Express), Python (Flask) |
 
 ## Arquitectura del sistema
@@ -62,7 +61,7 @@ flowchart TB
 | Categoría | Tecnologías |
 | :--- | :--- |
 | **Amazon Web Services (AWS)** | EC2, S3, RDS, ELB, IAM, AWS Lambda, API Gateway, Amazon Cognito, Amazon Rekognition, Amazon Translate, Amazon Lex (`boto3`, `@aws-sdk/client-s3`) |
-| **Microsoft Azure** | Azure VMs, Blob Storage (`azure-storage-blob`), Azure Load Balancer, Azure Functions (`@azure/functions`), Azure API Management |
+| **Microsoft Azure** | Azure VMs, Blob Storage (`azure-storage-blob`), Azure Load Balancer, Azure Functions, Azure API Management |
 | **Backend** | Python (Flask, Flask-SocketIO, FastAPI, SQLAlchemy), Node.js (Express 5, Multer) |
 | **Frontend** | React 19, TypeScript / JavaScript, Vite, Tailwind CSS, Socket.IO Client |
 | **Datos & Contenedores** | PostgreSQL (`psycopg2`, `pg`), MySQL (`mysql2`), Docker Compose |
@@ -70,7 +69,7 @@ flowchart TB
 ## Mi rol y contribuciones
 
 * Desarrollo completo de los backends en Node.js y Express con PostgreSQL y AWS S3 para *CloudCinema* y *TaskFlow + CloudDrive*, además del microservicio Node.js para pruebas de balanceo de carga.
-* Configuración y despliegue de la arquitectura equivalente en Microsoft Azure (VMs, Blob Storage, Load Balancer) e implementación del servicio serverless con Azure Functions.
+* Configuración y despliegue de la arquitectura equivalente en Microsoft Azure (VMs, Blob Storage y Load Balancer) para *TaskFlow + CloudDrive*.
 * Integración de servicios administrados y de IA en AWS para *Semi-Social* (Amazon Cognito, AWS Lambda, Amazon Rekognition y Amazon Lex) en las capas de backend y frontend.
 
 ## Documentación técnica detallada
@@ -78,7 +77,6 @@ flowchart TB
 * **Semi-Social:** [Manual Técnico y Arquitectura AWS](./Proyecto/Doc/Doc.md) · [Guía de Endpoints de la API](./Proyecto/backend/endpoints.md)
 * **TaskFlow + CloudDrive:** [Manual Técnico Multi-Cloud (AWS y Azure)](./Practica2/Doc/Manual.md)
 * **CloudCinema:** [Manual Técnico y Arquitectura](./Practica_1/Documentation/ManualTecnico.md)
-* **API Serverless de Estudiantes:** [Guía de ejecución Azure Functions](./Tarea3/README.md)
 
 ## Guía rápida de instalación y ejecución local
 
@@ -109,11 +107,4 @@ flowchart TB
      cd Practica2/Azure/backend_python && pip install -r requirements.txt && python main.py
      cd Practica2/Azure/bakend_node && npm install && npm start
      cd Practica2/Azure/frontend && npm install && npm run dev
-     ```
-
-   * **API Serverless (`Tarea3`):**
-
-     ```bash
-     cd Tarea3/backend && npm install && func start
-     cd Tarea3/frontend && npm install && npm run dev
      ```
