@@ -1,9 +1,11 @@
+import os
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
-SQLALCHEMY_DATABASE_URL = (
-    "postgresql+psycopg2://postgres:EU0F2mdxietSRPjJ0D3z@database-1.c9auqu6uo3q6.us-east-2.rds.amazonaws.com:5432/postgres"
+SQLALCHEMY_DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql+psycopg2://postgres:CHANGE_ME_DB_PASSWORD@CHANGE_ME_DB_HOST:5432/postgres"
 )
 
 engine = create_engine(

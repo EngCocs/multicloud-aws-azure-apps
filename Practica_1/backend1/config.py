@@ -1,9 +1,9 @@
 import os
 # aca colocar las credenciales de postgres
 DB_CONFIG = {
-    "dbname": "postgres",
-    "user": "postgres",
-    "password": "EU0F2mdxietSRPjJ0D3z",
-    "host": "mi-catalogo-cine-db.c9auqu6uo3q6.us-east-2.rds.amazonaws.com",
-    "port": "5432"
+    "dbname": os.getenv("DB_NAME", "postgres"),
+    "user": os.getenv("DB_USER", "postgres"),
+    "password": os.getenv("DB_PASSWORD", "CHANGE_ME_DB_PASSWORD"),
+    "host": os.getenv("DB_HOST", "CHANGE_ME_DB_HOST"),
+    "port": os.getenv("DB_PORT", "5432")
 }

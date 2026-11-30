@@ -5,9 +5,9 @@ require('dotenv').config();
 // Configuración de la conexion a PostgreSQL
 const pool = new Pool({
     user: process.env.DB_USER || 'postgres',        
-    host: process.env.DB_HOST || 'mi-catalogo-cine-db.c9auqu6uo3q6.us-east-2.rds.amazonaws.com',
+    host: process.env.DB_HOST || 'CHANGE_ME_DB_HOST',
     database: process.env.DB_NAME || 'postgres',      
-    password: process.env.DB_PASSWORD || 'EU0F2mdxietSRPjJ0D3z', 
+    password: process.env.DB_PASSWORD || 'CHANGE_ME_DB_PASSWORD', 
     port: process.env.DB_PORT || 5432,
     
     ssl: {

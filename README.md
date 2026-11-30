@@ -73,6 +73,13 @@ flowchart TB
 * Configuración y despliegue de la arquitectura equivalente en Microsoft Azure (VMs, Blob Storage, Load Balancer) e implementación del servicio serverless con Azure Functions.
 * Integración de servicios administrados y de IA en AWS para *Semi-Social* (Amazon Cognito, AWS Lambda, Amazon Rekognition y Amazon Lex) en las capas de backend y frontend.
 
+## Documentación técnica detallada
+
+* **Semi-Social:** [Manual Técnico y Arquitectura AWS](./Proyecto/Doc/Doc.md) · [Guía de Endpoints de la API](./Proyecto/backend/endpoints.md)
+* **TaskFlow + CloudDrive:** [Manual Técnico Multi-Cloud (AWS y Azure)](./Practica2/Doc/Manual.md)
+* **CloudCinema:** [Manual Técnico y Arquitectura](./Practica_1/Documentation/ManualTecnico.md)
+* **API Serverless de Estudiantes:** [Guía de ejecución Azure Functions](./Tarea3/README.md)
+
 ## Guía rápida de instalación y ejecución local
 
 1. Copia la plantilla `.env.example` hacia el módulo que desees ejecutar y completa tus credenciales de base de datos y nube:

@@ -4,11 +4,11 @@ const { Pool } = require('pg');
 
 
 const pool = new Pool({
-  host: process.env.PGHOST || 'database-1.c9auqu6uo3q6.us-east-2.rds.amazonaws.com',
+  host: process.env.PGHOST || 'CHANGE_ME_DB_HOST',
   port: parseInt(process.env.PGPORT || '5432'),
   database: process.env.PGDATABASE || 'postgres',
   user: process.env.PGUSER || 'postgres',
-  password: process.env.PGPASSWORD || 'EU0F2mdxietSRPjJ0D3z',
+  password: process.env.PGPASSWORD || 'CHANGE_ME_DB_PASSWORD',
   ssl: {
     rejectUnauthorized: false
   },
