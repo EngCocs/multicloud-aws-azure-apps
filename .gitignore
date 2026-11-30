@@ -68,8 +68,10 @@ dmypy.json
 .pyre/
 
 node_modules/
-<<<<<<< HEAD
-=======
+dist/
+build/
 *.zip
 Practica2.zip
->>>>>>> a5188ce12586075537136670356163f6ab51da9f
+.env.*
+!.env.example
+local.settings.json
